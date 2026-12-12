@@ -50,6 +50,12 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 - R5. `--write sidecar`: write a sidecar instead, for JPEG and HEIF only, always named `DSCF1234.JPG.xmp` / `DSCF1234.HIF.xmp` (set FastRawViewer's *XMP files naming scheme* to match). Never `DSCF1234.xmp`, which would also apply to the RAF.
 - R6. Writing into a file keeps its modification date (`exiftool -P`) and leaves no `_original` copies unless `--backup` is given.
 - R7. Title is never written.
+- R7a. **One place at a time.** fujitag removes its own recipe information from the place it isn't writing to, so a photo never carries two versions that can disagree:
+  - With `--write embedded`, it removes fujitag's description line, prefixed keywords and `fujitag:` fields from the photo's sidecars (`DSCF1234.JPG.xmp`, and `DSCF1234.xmp` if one exists).
+  - With `--write sidecar`, it removes them from inside the JPEG/HEIF.
+  - It also removes what the old `fuji-filmsim-to-xmp.command` script wrote: a Title in `DSCF1234.xmp` that is exactly a film simulation name, or a recipe title in the `Kodak Gold 200 · Classic Chrome` form. Nothing else.
+  - Only fujitag's own parts are removed. Other text, keywords, ratings and labels stay, and a sidecar file is never deleted, even if nothing of ours is left in it.
+  - `--no-cleanup` turns this off.
 
 ## Fields
 
@@ -99,5 +105,5 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 |---|---|---|
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done; to be checked against the real site |
 | B | Settings decoder, matcher, `--dry-run` CSV; checked on reference shots | next |
-| C | Writing the description, keywords and fujitag fields (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | |
+| C | Writing the description, keywords and fujitag fields, and cleaning up the other location (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | |
 | D | Apple Photos: update photos already in the library through `osxphotos` | later |
