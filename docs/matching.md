@@ -17,7 +17,7 @@ How fujitag decides which recipe a photo was taken with (`internal/photo` decode
 | Grain | `GrainEffectRoughness`, `GrainEffectSize` | category | 0 Off, 32 Weak, 64 Strong; 16 Small, 32 Large. Size isn't compared when grain is off |
 | Color Chrome Effect, FX Blue | `ColorChromeEffect`, `ColorChromeFXBlue` | category | 0 Off, 32 Weak, 64 Strong |
 | Dynamic range | `DynamicRangeSetting`, `DevelopmentDynamicRange` | category | `DynamicRangeSetting` 0 is Auto (the actual DR then changes per shot, so only "Auto" is compared); otherwise `DevelopmentDynamicRange` gives 100, 200, 400. HDR mode (`PictureMode` 0x30) records 800; that counts as an ordinary DR difference, so an HDR shot can be at best a partial match |
-| D-Range Priority | `DRangePriority`, `DRangePriorityFixed` | category | 0 Auto, else Fixed with 1 Weak, 2 Strong; tag missing = Off. Not yet seen in a real file. With D-Range Priority on, highlight and shadow aren't compared |
+| D-Range Priority | `DRangePriority`, `DRangePriorityAuto` | category | Confirmed on X-T5 files: `DRangePriority` 0 is Auto; 1 is Weak or Strong, given as `DRangePriorityAuto` 1 Weak, 2 Strong (ExifTool's Auto/Fixed tag names look swapped, so both are read). Tag missing = Off. With D-Range Priority on, the camera records no DR and highlight/shadow 0, so those aren't compared |
 | Monochromatic colour | `BWAdjustment`, `BWMagentaGreen` | steps | B&W recipes only; 0 confirmed on X-T5 files (Acros and Monochrome; Sepia has no tag), other values assumed to be the steps |
 | ISO, exposure compensation | | ignored | They change per shot |
 

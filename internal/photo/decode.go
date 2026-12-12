@@ -115,10 +115,10 @@ func Decode(tags map[string]any) (*Shot, error) {
 func decodeTone(sh *Shot, t map[string]any) {
 	// Highlight and shadow are stored inverted, ×16: −24 is +1.5.
 	if v, ok := num(t["HighlightTone"]); ok {
-		sh.Highlight = []float64{-float64(v) / 16}
+		sh.Highlight = []float64{0 - float64(v)/16} // 0 - x: no "-0"
 	}
 	if v, ok := num(t["ShadowTone"]); ok {
-		sh.Shadow = []float64{-float64(v) / 16}
+		sh.Shadow = []float64{0 - float64(v)/16}
 	}
 	if v, ok := num(t["Sharpness"]); ok {
 		if s, known := sharpness[v]; known {
@@ -187,10 +187,15 @@ func decodeWB(sh *Shot, t map[string]any) {
 }
 
 func decodeDR(sh *Shot, t map[string]any) {
+	// On the X-T5, DRangePriority 0 is Auto and 1 is a fixed level, which
+	// ExifTool reports as DRangePriorityAuto (1 Weak, 2 Strong). Its tag
+	// names look swapped, so the level is read from either tag.
 	if p, ok := num(t["DRangePriority"]); ok {
 		var s string
 		if p == 0 {
 			s = "Auto"
+		} else if f, ok := num(t["DRangePriorityAuto"]); ok {
+			s = dRangePriority[f]
 		} else if f, ok := num(t["DRangePriorityFixed"]); ok {
 			s = dRangePriority[f]
 		}

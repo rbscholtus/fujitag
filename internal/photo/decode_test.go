@@ -86,6 +86,13 @@ func TestDecodeSpecialCases(t *testing.T) {
 		{"monochrome r", map[string]any{"Saturation": 769.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome+R" }},
 		{"monochrome g", map[string]any{"Saturation": 771.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome+G" }},
 		{"sepia", map[string]any{"Saturation": 784.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Sepia" }},
+		// D-Range Priority Weak, Strong, Auto on an X-T5.
+		{"drp weak", map[string]any{"FilmMode": 0.0, "DRangePriority": 1.0, "DRangePriorityAuto": 1.0},
+			func(s *Shot) bool { return s.DRangePriority[0] == "Weak" && len(s.DynamicRange) == 0 }},
+		{"drp strong", map[string]any{"FilmMode": 0.0, "DRangePriority": 1.0, "DRangePriorityAuto": 2.0},
+			func(s *Shot) bool { return s.DRangePriority[0] == "Strong" }},
+		{"drp auto", map[string]any{"FilmMode": 0.0, "DRangePriority": 0.0, "DRangePriorityFixed": 1.0},
+			func(s *Shot) bool { return s.DRangePriority[0] == "Auto" }},
 		{"color -4, sharpness +1", map[string]any{"FilmMode": 512.0, "Saturation": 1248.0, "Sharpness": 132.0, "HighlightTone": 32.0},
 			func(s *Shot) bool { return s.Color[0] == -4 && s.Sharpness[0] == 1 && s.Highlight[0] == -2 }},
 		{"grain off has no size", map[string]any{"FilmMode": 0.0, "GrainEffectRoughness": 0.0, "GrainEffectSize": 0.0},
