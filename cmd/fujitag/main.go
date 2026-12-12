@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"time"
 
@@ -73,7 +74,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	fs := flag.NewFlagSet("scrape", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var listings stringList
-	fs.Var(&listings, "listing", "listing page to read article links from (repeatable; default "+scrape.DefaultListing+")")
+	fs.Var(&listings, "listing", "listing page to read article links from (repeatable; default: the X-Trans V and X-Trans IV recipe indexes)")
 	extras := fs.String("extra", "extra-urls.txt", "file with more article URLs, one per line, optionally \"URL | Name\" (skipped if missing)")
 	cacheDir := fs.String("cache", ".cache/fujixweekly", "directory for saved article pages")
 	out := fs.String("out", "recipes.json", "recipes file to write")
@@ -82,12 +83,11 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	offline := fs.Bool("offline", false, "use only cached pages; never fetch")
 	limit := fs.Int("limit", 0, "read at most this many articles (0 = all)")
 	delay := fs.Duration("delay", 3*time.Second, "minimum time between requests to the site")
-	sensor := fs.String("sensor", "X-Trans V", "on articles with versions for several sensors, keep only this one (\"\" keeps all)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if len(listings) == 0 {
-		listings = stringList{scrape.DefaultListing}
+		listings = slices.Clone(scrape.DefaultListings)
 	}
 
 	var extraList []scrape.Extra
@@ -111,7 +111,6 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		Refresh:  *refresh,
 		Offline:  *offline,
 		Limit:    *limit,
-		Sensor:   *sensor,
 		Client:   fetch.New(fetch.Options{Delay: *delay}),
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(stderr, format+"\n", a...)
@@ -157,14 +156,22 @@ func cmdParse(args []string, stdout, stderr io.Writer) error {
 			fmt.Fprintf(stdout, "# %s\n%s\n", art.Title, strings.Join(art.Lines, "\n"))
 			continue
 		}
-		var found []*recipe.Recipe
+		type parsed struct {
+			Heading string           `json:"heading,omitempty"`
+			Sensors []string         `json:"sensors,omitempty"`
+			Recipe  *recipe.Settings `json:"settings"`
+		}
+		var found []parsed
 		for _, b := range recipe.ParseLines(art.Lines) {
-			b.Recipe.Name = scrape.CleanName(art.Title)
-			found = append(found, b.Recipe)
+			sensors := recipe.SensorsIn(art.Title)
+			if b.Sensor != "" {
+				sensors = recipe.SensorsIn(b.Sensor)
+			}
+			found = append(found, parsed{Heading: b.Heading, Sensors: sensors, Recipe: b.Settings})
 		}
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(map[string]any{"file": path, "title": art.Title, "recipes": found}); err != nil {
+		if err := enc.Encode(map[string]any{"file": path, "title": art.Title, "name": scrape.CleanName(art.Title), "recipes": found}); err != nil {
 			return fmt.Errorf("encode: %w", err)
 		}
 	}

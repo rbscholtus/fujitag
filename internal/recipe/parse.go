@@ -107,20 +107,20 @@ var (
 )
 
 // ParseLines finds the recipe blocks in the text lines of an article and
-// returns one Block per recipe, in page order. Names are left empty; the
+// returns one Block per recipe block, in page order. Names are left empty; the
 // caller knows the page title. Each block carries the nearest heading-like
 // line above it (for naming recipes on pages with several) and the sensor
 // generation that heading names, such as "X-Trans IV".
 func ParseLines(lines []string) []Block {
 	var blocks []Block
-	var cur *Recipe
+	var cur *Settings
 	var heading, simLine string
 	cand := "" // last heading-like line since the previous block
 
 	flush := func() {
 		if cur != nil && cur.SettingCount() >= minSettings && len(cur.FilmSimulation) > 0 {
 			name, sensor := splitSensor(heading)
-			blocks = append(blocks, Block{Recipe: cur, Heading: name, Sensor: sensor})
+			blocks = append(blocks, Block{Settings: cur, Heading: name, Sensor: sensor})
 		}
 		cur = nil
 	}
@@ -154,7 +154,7 @@ func ParseLines(lines []string) []Block {
 			continue
 		}
 		if cur == nil {
-			cur = &Recipe{}
+			cur = &Settings{}
 			heading, cand = cand, ""
 			if simLine != "" && k != keyFilmSim {
 				cur.FilmSimulation = FilmSimulationsIn(simLine)
@@ -169,9 +169,9 @@ func ParseLines(lines []string) []Block {
 
 // Block is one recipe found in an article.
 type Block struct {
-	Recipe  *Recipe
-	Heading string // nearest heading-like line above the block, sensor removed
-	Sensor  string // sensor generation named in that heading, e.g. "X-Trans IV"; "" if none
+	Settings *Settings
+	Heading  string // nearest heading-like line above the block, sensor removed
+	Sensor   string // sensor generation named in that heading, e.g. "X-Trans IV"; "" if none
 }
 
 // isHeadingLike reports whether a text line could be a recipe heading such as
@@ -232,7 +232,7 @@ func splitLabel(line string) (k key, val string, labelled bool) {
 
 // apply parses one setting value into r. Values it can't read are recorded in
 // r.Unparsed.
-func apply(r *Recipe, k key, val, line string) {
+func apply(r *Settings, k key, val, line string) {
 	ok := true
 	switch k {
 	case keyFilmSim:
@@ -394,7 +394,7 @@ func parseDynamicRange(val string) (dr, drp []string, ok bool) {
 	return dr, nil, len(dr) > 0
 }
 
-func parseWhiteBalance(r *Recipe, val string) bool {
+func parseWhiteBalance(r *Settings, val string) bool {
 	modePart, _, _ := strings.Cut(val, ",")
 	low := strings.ToLower(modePart)
 	var mode string
@@ -443,7 +443,7 @@ func parseWhiteBalance(r *Recipe, val string) bool {
 	return r.WBShiftRed != nil && r.WBShiftBlue != nil
 }
 
-func parseMonochromatic(r *Recipe, val string) bool {
+func parseMonochromatic(r *Settings, val string) bool {
 	wc, mg := firstInt(val, wcRE), firstInt(val, mgRE)
 	if wc == nil && mg == nil {
 		// Older cameras have only one (warm/cool) value.

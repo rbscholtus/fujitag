@@ -4,17 +4,32 @@
 // vocabulary.
 package recipe
 
-// Recipe is one film simulation recipe as published, e.g. on Fuji X Weekly.
+import "slices"
+
+// Recipe is one film simulation recipe, e.g. "Kodachrome 64", with one or
+// more variants: the versions of its settings published for different sensor
+// generations (X-Trans V, X-Trans IV, ...). Most recipes have one variant.
+type Recipe struct {
+	Name     string     `json:"name"`
+	Variants []*Variant `json:"variants"`
+}
+
+// Variant is one published version of a recipe: the sensors it's for, where it
+// came from, and its full settings.
+type Variant struct {
+	Sensors  []string `json:"sensors,omitempty"` // e.g. ["X-Trans V"]; empty if unknown
+	URL      string   `json:"url,omitempty"`
+	Source   string   `json:"source,omitempty"` // "listing", "extra" or "override"
+	Settings          //nolint:embeddedstructfieldcheck // listed last so sensors and URL come first in recipes.json
+}
+
+// Settings are the camera settings of a recipe variant.
 //
 // Every setting is a list of accepted values. An empty list means the recipe
 // doesn't say; more than one value means the article gives alternatives
 // ("Color Chrome FX Blue: Weak (or Off)"). Matching treats any listed value
 // as a match.
-type Recipe struct {
-	Name   string `json:"name"`
-	URL    string `json:"url,omitempty"`
-	Source string `json:"source,omitempty"` // where it came from: "listing", "extra", "override"
-
+type Settings struct {
 	FilmSimulation []string `json:"film_simulation"`
 	DynamicRange   []string `json:"dynamic_range,omitempty"`    // Auto, 100, 200, 400
 	DRangePriority []string `json:"d_range_priority,omitempty"` // Off, Auto, Weak, Strong
@@ -76,9 +91,40 @@ var FilmSimulations = []string{
 	"Sepia",
 }
 
+// Sensors lists the sensor generations, as used in Variant.Sensors, newest
+// first.
+var Sensors = []string{"X-Trans V", "X-Trans IV", "X-Trans III", "X-Trans II", "X-Trans I", "GFX"}
+
+// FilmSimulations returns the film simulations of all variants, without
+// duplicates.
+func (r *Recipe) FilmSimulations() []string {
+	var out []string
+	for _, v := range r.Variants {
+		for _, s := range v.FilmSimulation {
+			if !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// SensorList returns the sensors of all variants, newest first.
+func (r *Recipe) SensorList() []string {
+	var out []string
+	for _, s := range Sensors {
+		for _, v := range r.Variants {
+			if slices.Contains(v.Sensors, s) && !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
 // SettingCount returns how many settings the recipe specifies. Used to tell a
 // real recipe block from a stray "Key: value" line in an article.
-func (r *Recipe) SettingCount() int {
+func (r *Settings) SettingCount() int {
 	n := 0
 	for _, l := range []int{
 		len(r.FilmSimulation), len(r.DynamicRange), len(r.DRangePriority),

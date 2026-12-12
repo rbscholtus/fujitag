@@ -35,8 +35,8 @@ func TestParseKodakGold(t *testing.T) {
 	if len(blocks) != 1 {
 		t.Fatalf("got %d blocks, want 1", len(blocks))
 	}
-	got := blocks[0].Recipe
-	want := &Recipe{
+	got := blocks[0].Settings
+	want := &Settings{
 		FilmSimulation:    []string{"Classic Chrome"},
 		DynamicRange:      []string{"400"},
 		GrainRoughness:    []string{"Strong"},
@@ -63,66 +63,66 @@ func TestParseKodakGold(t *testing.T) {
 func TestParseVariants(t *testing.T) {
 	tests := []struct {
 		line  string
-		check func(r *Recipe) bool
+		check func(r *Settings) bool
 	}{
-		{"Film Simulation: Acros + R", func(r *Recipe) bool { return eq(r.FilmSimulation, "Acros+R") }},
-		{"Film Simulation: Monochrome (Yellow Filter)", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
-		{"Film Simulation: Provia/STD", func(r *Recipe) bool { return eq(r.FilmSimulation, "Provia") }},
-		{"Film Simulation: Acros (including +Ye, +R, or +G)", func(r *Recipe) bool {
+		{"Film Simulation: Acros + R", func(r *Settings) bool { return eq(r.FilmSimulation, "Acros+R") }},
+		{"Film Simulation: Monochrome (Yellow Filter)", func(r *Settings) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
+		{"Film Simulation: Provia/STD", func(r *Settings) bool { return eq(r.FilmSimulation, "Provia") }},
+		{"Film Simulation: Acros (including +Ye, +R, or +G)", func(r *Settings) bool {
 			return eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G")
 		}},
-		{"Monochromatic Color (Toning): WC 0 & MG 0 (Off)", func(r *Recipe) bool {
+		{"Monochromatic Color (Toning): WC 0 & MG 0 (Off)", func(r *Settings) bool {
 			return r.MonoWarmCool[0] == 0 && r.MonoMagentaGreen[0] == 0
 		}},
-		{"Sharpeness: +1", func(r *Recipe) bool { return r.Sharpness[0] == 1 }},
-		{"Dynamic Range: DR-P Strong", func(r *Recipe) bool { return eq(r.DRangePriority, "Strong") }},
-		{"Film Simulation: Monochrome+Ye", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
-		{"Film Simulation: PRO Neg. Std", func(r *Recipe) bool { return eq(r.FilmSimulation, "Pro Neg. Std") }},
-		{"Film Simulation: Nostalgic Neg.", func(r *Recipe) bool { return eq(r.FilmSimulation, "Nostalgic Neg.") }},
-		{"Film Simulation: Eterna Bleach Bypass", func(r *Recipe) bool { return eq(r.FilmSimulation, "Eterna Bleach Bypass") }},
-		{"Dynamic Range: DR-Auto", func(r *Recipe) bool { return eq(r.DynamicRange, "Auto") }},
-		{"Dynamic Range: DR200", func(r *Recipe) bool { return eq(r.DynamicRange, "200") }},
-		{"Dynamic Range: D-Range Priority Strong", func(r *Recipe) bool {
+		{"Sharpeness: +1", func(r *Settings) bool { return r.Sharpness[0] == 1 }},
+		{"Dynamic Range: DR-P Strong", func(r *Settings) bool { return eq(r.DRangePriority, "Strong") }},
+		{"Film Simulation: Monochrome+Ye", func(r *Settings) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
+		{"Film Simulation: PRO Neg. Std", func(r *Settings) bool { return eq(r.FilmSimulation, "Pro Neg. Std") }},
+		{"Film Simulation: Nostalgic Neg.", func(r *Settings) bool { return eq(r.FilmSimulation, "Nostalgic Neg.") }},
+		{"Film Simulation: Eterna Bleach Bypass", func(r *Settings) bool { return eq(r.FilmSimulation, "Eterna Bleach Bypass") }},
+		{"Dynamic Range: DR-Auto", func(r *Settings) bool { return eq(r.DynamicRange, "Auto") }},
+		{"Dynamic Range: DR200", func(r *Settings) bool { return eq(r.DynamicRange, "200") }},
+		{"Dynamic Range: D-Range Priority Strong", func(r *Settings) bool {
 			return r.DynamicRange == nil && eq(r.DRangePriority, "Strong")
 		}},
-		{"D-Range Priority: Auto", func(r *Recipe) bool { return eq(r.DRangePriority, "Auto") }},
-		{"Grain Effect: Weak, Large", func(r *Recipe) bool {
+		{"D-Range Priority: Auto", func(r *Settings) bool { return eq(r.DRangePriority, "Auto") }},
+		{"Grain Effect: Weak, Large", func(r *Settings) bool {
 			return eq(r.GrainRoughness, "Weak") && eq(r.GrainSize, "Large")
 		}},
-		{"Grain Effect: Off", func(r *Recipe) bool { return eq(r.GrainRoughness, "Off") && r.GrainSize == nil }},
-		{"Color Chrome FX Blue: Weak (or Off)", func(r *Recipe) bool { return eq(r.ColorChromeFXBlue, "Weak", "Off") }},
-		{"White Balance: Auto, +2 Red & −4 Blue", func(r *Recipe) bool {
+		{"Grain Effect: Off", func(r *Settings) bool { return eq(r.GrainRoughness, "Off") && r.GrainSize == nil }},
+		{"Color Chrome FX Blue: Weak (or Off)", func(r *Settings) bool { return eq(r.ColorChromeFXBlue, "Weak", "Off") }},
+		{"White Balance: Auto, +2 Red & −4 Blue", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceAuto) && r.WBShiftRed[0] == 2 && r.WBShiftBlue[0] == -4
 		}},
-		{"White Balance: Auto White Priority, -3 Red & -1 Blue", func(r *Recipe) bool {
+		{"White Balance: Auto White Priority, -3 Red & -1 Blue", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceAutoWhitePriority) && r.WBShiftRed[0] == -3 && r.WBShiftBlue[0] == -1
 		}},
-		{"White Balance: AWB Ambience Priority, +3 Red & -5 Blue", func(r *Recipe) bool {
+		{"White Balance: AWB Ambience Priority, +3 Red & -5 Blue", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceAutoAmbience)
 		}},
-		{"White Balance: Fluorescent 3, -6 Red & -4 Blue", func(r *Recipe) bool {
+		{"White Balance: Fluorescent 3, -6 Red & -4 Blue", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceFluorescent3) && r.WBShiftRed[0] == -6
 		}},
-		{"White Balance: 5900K, -1 Red & +4 Blue", func(r *Recipe) bool {
+		{"White Balance: 5900K, -1 Red & +4 Blue", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceKelvin) && r.Kelvin[0] == 5900 && r.WBShiftBlue[0] == 4
 		}},
-		{"White Balance: Shade", func(r *Recipe) bool {
+		{"White Balance: Shade", func(r *Settings) bool {
 			return eq(r.WhiteBalance, WhiteBalanceShade) && r.WBShiftRed[0] == 0 && r.WBShiftBlue[0] == 0
 		}},
-		{"White Balance: Daylight, R +2 B -4", func(r *Recipe) bool {
+		{"White Balance: Daylight, R +2 B -4", func(r *Settings) bool {
 			return r.WBShiftRed[0] == 2 && r.WBShiftBlue[0] == -4
 		}},
-		{"Highlight: −1", func(r *Recipe) bool { return r.Highlight[0] == -1 }},
-		{"Shadow: +2 (or +1.5)", func(r *Recipe) bool { return reflect.DeepEqual(r.Shadow, []float64{2, 1.5}) }},
-		{"Tone Curve: -1H & +1S", func(r *Recipe) bool { return r.Highlight[0] == -1 && r.Shadow[0] == 1 }},
-		{"Monochromatic Color: WC +2 & MG -1", func(r *Recipe) bool {
+		{"Highlight: −1", func(r *Settings) bool { return r.Highlight[0] == -1 }},
+		{"Shadow: +2 (or +1.5)", func(r *Settings) bool { return reflect.DeepEqual(r.Shadow, []float64{2, 1.5}) }},
+		{"Tone Curve: -1H & +1S", func(r *Settings) bool { return r.Highlight[0] == -1 && r.Shadow[0] == 1 }},
+		{"Monochromatic Color: WC +2 & MG -1", func(r *Settings) bool {
 			return r.MonoWarmCool[0] == 2 && r.MonoMagentaGreen[0] == -1
 		}},
-		{"Sharpening: +1", func(r *Recipe) bool { return r.Sharpness[0] == 1 }},
-		{"Noise Reduction: -4", func(r *Recipe) bool { return r.NoiseReduction[0] == -4 }},
+		{"Sharpening: +1", func(r *Settings) bool { return r.Sharpness[0] == 1 }},
+		{"Noise Reduction: -4", func(r *Settings) bool { return r.NoiseReduction[0] == -4 }},
 	}
 	for _, tt := range tests {
-		r := &Recipe{}
+		r := &Settings{}
 		k, val, _ := splitLabel(normalizeSpace(tt.line))
 		if k == keyNone {
 			t.Errorf("%q: label not recognised", tt.line)
@@ -136,7 +136,7 @@ func TestParseVariants(t *testing.T) {
 }
 
 func TestParseUnparsed(t *testing.T) {
-	r := &Recipe{}
+	r := &Settings{}
 	k, val, _ := splitLabel("White Balance: whatever suits the light")
 	apply(r, k, val, "White Balance: whatever suits the light")
 	if len(r.Unparsed) != 1 {
@@ -179,12 +179,12 @@ Clarity: -3`
 		if b.Heading != wantHeading {
 			t.Errorf("block %d heading = %q, want %q", i, b.Heading, wantHeading)
 		}
-		if !eq(b.Recipe.FilmSimulation, "Pro Neg. Hi") {
-			t.Errorf("block %d film simulation = %v", i, b.Recipe.FilmSimulation)
+		if !eq(b.Settings.FilmSimulation, "Pro Neg. Hi") {
+			t.Errorf("block %d film simulation = %v", i, b.Settings.FilmSimulation)
 		}
 	}
-	if blocks[1].Recipe.Shadow[0] != -2 {
-		t.Errorf("second block shadow = %v", blocks[1].Recipe.Shadow)
+	if blocks[1].Settings.Shadow[0] != -2 {
+		t.Errorf("second block shadow = %v", blocks[1].Settings.Shadow)
 	}
 }
 
@@ -239,7 +239,7 @@ func TestParseNPSPulled(t *testing.T) {
 	if len(blocks) != 1 {
 		t.Fatalf("got %d blocks, want 1", len(blocks))
 	}
-	r := blocks[0].Recipe
+	r := blocks[0].Settings
 	if !eq(r.FilmSimulation, "Classic Negative") || r.Sharpness[0] != 1 || r.Clarity[0] != -2 ||
 		!eq(r.ColorChromeFXBlue, "Strong") || !eq(r.WhiteBalance, WhiteBalanceAuto) || r.WBShiftBlue[0] != -4 {
 		t.Errorf("got %+v", r)
@@ -253,7 +253,7 @@ func TestParseUnknownLabelInBlock(t *testing.T) {
 	if len(blocks) != 1 {
 		t.Fatalf("got %d blocks, want 1", len(blocks))
 	}
-	r := blocks[0].Recipe
+	r := blocks[0].Settings
 	if r.Clarity == nil || len(r.Unparsed) != 1 || r.Unparsed[0] != "Toe Curve: odd" {
 		t.Errorf("got %+v", r)
 	}
@@ -278,7 +278,7 @@ Clarity: +2`
 	if len(blocks) != 1 {
 		t.Fatalf("got %d blocks, want 1", len(blocks))
 	}
-	r := blocks[0].Recipe
+	r := blocks[0].Settings
 	if !eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G") || r.MonoWarmCool[0] != 0 || r.WBShiftBlue[0] != 9 {
 		t.Errorf("got %+v", r)
 	}

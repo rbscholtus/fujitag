@@ -32,6 +32,16 @@ The score is the sum of the differences between the photo and a recipe:
 - White balance mode: a flat 2 points, and the WB shift is then not compared, because switching WB mode in the field also swaps in that mode's shift. Switching between Auto, Auto White Priority and Auto Ambience Priority costs 1 point.
 - Noise reduction: 0.5 points.
 
+## Variants and sensors
+
+A recipe can have several variants, one per sensor generation it was published for (see [recipes.md](recipes.md)). The photo's camera model, read from its metadata, gives its sensor generation.
+
+- A recipe's score is the score of its **best-matching variant**. Variants of one recipe never compete with each other: the "clearly ahead" rule below only compares different recipes.
+- Ties between recipes: prefer the recipe whose best variant is for the photo's sensor.
+- A variant that doesn't specify a setting the photo's camera has (an X-Trans III recipe has no FX Blue, grain size or Clarity) can give at most a partial match, never an exact one. Otherwise sparse old recipes would "exactly" match many photos.
+- Sensors are not a filter: an X-Trans IV recipe used unchanged on an X-T5 still matches.
+- The fujitag fields record which variant matched (`Variant: X-Trans IV`); the description shows just the recipe name.
+
 ## Result
 
 - **Exact**: the film simulation matches and the score is 0.

@@ -2,7 +2,7 @@
 
 Recognises the Fujifilm film simulation recipe a photo was taken with, and writes it where your photo apps show it.
 
-Fujifilm cameras record every recipe setting (film simulation, grain, Color Chrome, white balance and shift, tones, clarity …) in the photo's metadata, but not the name you gave the custom setting, nor which C1–C7 slot you used. fujitag compares those settings with the recipes published on [Fuji X Weekly](https://fujixweekly.com) and adds a line to the photo's description:
+Fujifilm cameras record every recipe setting (film simulation, grain, Color Chrome, white balance and shift, tones, clarity …) in the photo's metadata, but not the name you gave the custom setting, nor which C1–C7 slot you used. fujitag compares those settings with the X-Trans V and X-Trans IV recipes published on [Fuji X Weekly](https://fujixweekly.com), including the versions of a recipe for different sensors, and adds a line to the photo's description:
 
 - `Recipe: Kodak Gold 200 (Classic Chrome)`: an exact match
 - `Recipe: ≈ Kodak Gold 200 (Classic Chrome)`: close, with one or two settings changed (for example white balance switched for the scene), plus what differs

@@ -32,7 +32,16 @@ It also understands:
 - Alternatives: `Color Chrome FX Blue: Weak (or Off)` and `Shadow: +2 (or +1.5)` accept either value.
 - Older multi-recipe pages, where each recipe has a heading and a bare film simulation line (`PRO Neg. Hi`) instead of `Film Simulation: ...`.
 - Pages with several recipes are named after the heading above each recipe: the last short line that isn't a sentence, a photo caption (`Title – Place – Fujifilm X-T5`) or a credit. Same names get numbers.
-- Sensor versions: a heading such as `Vibrant Arizona (X-Trans V)` / `(X-Trans IV)` / `(X-H1)` marks the version for that sensor. By default only the X-Trans V version is kept (`scrape -sensor`); the others are listed in the report.
+- Sensor versions: a heading such as `Vibrant Arizona (X-Trans V)` / `(X-Trans IV)` / `(X-H1)` marks the version for that sensor.
+
+## Sensors and variants
+
+Fuji X Weekly often publishes one recipe in versions for different sensor generations: *Vibrant Arizona* for X-Trans V and IV differ only in FX Blue, and Kodachrome 64 has separate X-Trans IV and X-Trans V articles. Many people use the older version on a newer camera unchanged, so fujitag keeps every version as a **variant** of one recipe.
+
+- **Sensors of a variant**: the sensor in its heading if there is one (`(X-Trans IV)`); otherwise every generation the article title or URL names (`X-Trans IV & X-Trans V`, `x-trans-iv-v`, `Fifth-Generation`, or a camera model such as `X100VI` → X-Trans V, `X-T4` → X-Trans IV), plus the generation of the listing pages the article is on. `GFX` only when no X-Trans generation is named. Empty when nothing says.
+- **Same recipe**: the same name, ignoring case, curly quotes and extra spaces ("Reggie's Portra" = "Reggie’s Portra"). Different names stay different recipes, including `v2`/`v3`.
+- **Merging**: variants of the same recipe from any article or listing go into one recipe. Variants with identical settings become one variant with their sensors combined. The recipe takes the name of its newest-sensor variant, and variants are listed newest sensor first.
+- The report lists every recipe with several variants, so a wrong merge (two different recipes with the same name) is easy to spot.
 - White balance: Auto, Auto White Priority, Auto Ambience Priority, Daylight, Shade, Fluorescent 1–3, Incandescent, Underwater, and Kelvin (`5900K`), with shifts written as `+4 Red & -5 Blue` or `R +2 B -4`. No shift means 0/0.
 
 Lines it recognises but can't read end up in the recipe's `unparsed` list and in the scrape report.
@@ -42,40 +51,56 @@ Lines it recognises but can't read end up in the recipe's `unparsed` list and in
 ```json
 {
   "generated": "2026-12-12T08:00:00Z",
-  "listings": ["https://fujixweekly.com/fujifilm-x-trans-v-recipes/"],
+  "listings": [
+    "https://fujixweekly.com/fujifilm-x-trans-v-recipes/",
+    "https://fujixweekly.com/fujifilm-x-trans-iv-recipes/"
+  ],
   "recipes": [
     {
       "name": "Kodak Gold 200",
-      "url": "https://fujixweekly.com/2023/10/24/kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe/",
-      "source": "listing",
-      "film_simulation": ["Classic Chrome"],
-      "dynamic_range": ["400"],
-      "grain_roughness": ["Strong"],
-      "grain_size": ["Small"],
-      "color_chrome_effect": ["Weak"],
-      "color_chrome_fx_blue": ["Off"],
-      "white_balance": ["Daylight"],
-      "wb_shift_red": [4],
-      "wb_shift_blue": [-5],
-      "highlight": [-1.5],
-      "shadow": [0.5],
-      "color": [3],
-      "sharpness": [-2],
-      "noise_reduction": [-4],
-      "clarity": [-2],
-      "iso": "Auto, up to ISO 6400",
-      "exposure": "+2/3 to +1 (typically)"
+      "variants": [
+        {
+          "sensors": ["X-Trans V"],
+          "url": "https://fujixweekly.com/2023/10/24/kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe/",
+          "source": "listing",
+          "film_simulation": ["Classic Chrome"],
+          "dynamic_range": ["400"],
+          "grain_roughness": ["Strong"],
+          "grain_size": ["Small"],
+          "color_chrome_effect": ["Weak"],
+          "color_chrome_fx_blue": ["Off"],
+          "white_balance": ["Daylight"],
+          "wb_shift_red": [4],
+          "wb_shift_blue": [-5],
+          "highlight": [-1.5],
+          "shadow": [0.5],
+          "color": [3],
+          "sharpness": [-2],
+          "noise_reduction": [-4],
+          "clarity": [-2],
+          "iso": "Auto, up to ISO 6400",
+          "exposure": "+2/3 to +1 (typically)"
+        },
+        {
+          "sensors": ["X-Trans IV"],
+          "url": "https://fujixweekly.com/...",
+          "source": "listing",
+          "film_simulation": ["Classic Chrome"],
+          "...": "the X-Trans IV settings"
+        }
+      ]
     }
   ]
 }
 ```
 
-Every setting is a list of accepted values; a missing setting isn't compared.
+A recipe has one or more variants (see Sensors and variants above); each variant has its own full settings. Every setting is a list of accepted values; a missing setting isn't compared.
 
 ## Vocabulary
 
 | Field | Values |
 |---|---|
+| `sensors` | X-Trans V, X-Trans IV, X-Trans III, X-Trans II, X-Trans I, GFX |
 | `film_simulation` | Provia, Velvia, Astia, Classic Chrome, Reala Ace, Pro Neg. Hi, Pro Neg. Std, Classic Negative, Nostalgic Neg., Eterna, Eterna Bleach Bypass, Acros, Acros+Ye, Acros+R, Acros+G, Monochrome, Monochrome+Ye, Monochrome+R, Monochrome+G, Sepia |
 | `dynamic_range` | Auto, 100, 200, 400 |
 | `d_range_priority` | Off, Auto, Weak, Strong |

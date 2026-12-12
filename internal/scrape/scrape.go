@@ -21,8 +21,13 @@ import (
 	"github.com/rbscholtus/fujitag/internal/recipe"
 )
 
-// DefaultListing is the X-Trans V recipe index (X-T5, X-H2, X100VI, ...).
-const DefaultListing = "https://fujixweekly.com/fujifilm-x-trans-v-recipes/"
+// DefaultListings are the recipe indexes read by default: X-Trans V (X-T5,
+// X-H2, X100VI, ...) and X-Trans IV (X-T4, X-Pro3, X100V, ...), whose
+// recipes many photos on newer cameras were also taken with.
+var DefaultListings = []string{
+	"https://fujixweekly.com/fujifilm-x-trans-v-recipes/",
+	"https://fujixweekly.com/fujifilm-x-trans-iv-recipes/",
+}
 
 // Getter is the part of *fetch.Client the scraper uses.
 type Getter interface {
@@ -45,23 +50,24 @@ type Options struct {
 	Refresh  bool     // fetch articles again even if cached
 	Offline  bool     // never fetch; use only the cache (listings too)
 	Limit    int      // read at most this many articles (0 = all), for trying things out
-	// Sensor keeps, on pages that give a recipe in versions for several
-	// sensor generations, only the version for this one (e.g. "X-Trans V").
-	// Empty keeps all versions.
-	Sensor string
-	Client Getter
-	Logf   func(format string, args ...any)
+	Client   Getter
+	Logf     func(format string, args ...any)
+}
+
+// Found is one recipe variant as found on a page, with the name it had there.
+type Found struct {
+	Name    string
+	Variant *recipe.Variant
 }
 
 // Page is the outcome for one article.
 type Page struct {
-	URL     string
-	Title   string // article title
-	Source  string // "listing" or "extra"
-	Cached  bool
-	Recipes []*recipe.Recipe
-	Skipped []string // versions for other sensors, as "Name (X-Trans IV)"
-	Err     string
+	URL    string
+	Title  string // article title
+	Source string // "listing" or "extra"
+	Cached bool
+	Found  []Found
+	Err    string
 }
 
 // Result is what a scrape produced.
@@ -69,7 +75,7 @@ type Result struct {
 	Time     time.Time
 	Listings []string
 	Pages    []*Page
-	Recipes  []*recipe.Recipe // all pages, sorted by name
+	Recipes  []*recipe.Recipe // all pages, merged by name, sorted by name
 }
 
 // Run reads the listing pages and articles and parses the recipes. Fetch and
@@ -89,6 +95,7 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 
 	type item struct {
 		url, title, name, source string
+		sensors                  []string // from the listing pages it is on
 	}
 	var items []item
 	seen := map[string]bool{}
@@ -106,10 +113,17 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 		}
 		listingOK = true
 		logf("listing %s: %d articles", l, len(links))
+		listSensors := recipe.SensorsIn(l)
 		for _, ln := range links {
 			if !seen[ln.URL] {
 				seen[ln.URL] = true
-				items = append(items, item{url: ln.URL, title: ln.Title, source: "listing"})
+				items = append(items, item{url: ln.URL, title: ln.Title, source: "listing", sensors: listSensors})
+				continue
+			}
+			for i := range items {
+				if items[i].url == ln.URL {
+					items[i].sensors = recipe.MergeSensors(items[i].sensors, listSensors)
+				}
 			}
 		}
 	}
@@ -156,66 +170,111 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 			continue
 		}
 		p.Title = art.Title
-		p.Recipes, p.Skipped = recipesFrom(art, it.name, it.title, it.url, it.source, opts.Sensor)
+		p.Found = variantsFrom(art, it.name, it.title, it.url, it.source, it.sensors)
 		state := "fetched"
 		if cached {
 			state = "cached"
 		}
-		logf("[%d/%d] %s (%s): %d recipe(s)", i+1, len(items), CleanName(cmp.Or(it.title, art.Title)), state, len(p.Recipes))
-		res.Recipes = append(res.Recipes, p.Recipes...)
+		logf("[%d/%d] %s (%s): %d recipe(s)", i+1, len(items), CleanName(cmp.Or(it.title, art.Title)), state, len(p.Found))
 	}
 
-	slices.SortStableFunc(res.Recipes, func(a, b *recipe.Recipe) int {
-		return cmp.Or(
-			cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
-			cmp.Compare(a.URL, b.URL),
-		)
-	})
+	var all []Found
+	for _, p := range res.Pages {
+		all = append(all, p.Found...)
+	}
+	res.Recipes = Merge(all)
 	return res, nil
 }
 
-// recipesFrom names the recipe blocks of one article. On a page with versions
-// for several sensor generations, only the one for sensor is kept (when the
-// page has it); the others are returned as skipped. Several recipes on one
-// page are named after the heading above each, or numbered.
-func recipesFrom(art *Article, name, linkTitle, u, source, sensor string) (recipes []*recipe.Recipe, skipped []string) {
+// variantsFrom turns the recipe blocks of one article into variants. Several
+// blocks on one page are named after the heading above each, or numbered.
+// A variant's sensors come from its heading ("Vibrant Arizona (X-Trans IV)")
+// if it names one, else from the article title and URL plus the listing pages
+// the article is on.
+func variantsFrom(art *Article, name, linkTitle, u, source string, listSensors []string) []Found {
 	blocks := recipe.ParseLines(art.Lines)
-	if sensor != "" && slices.ContainsFunc(blocks, func(b recipe.Block) bool { return strings.EqualFold(b.Sensor, sensor) }) {
-		kept := blocks[:0:0]
-		for _, b := range blocks {
-			if b.Sensor == "" || strings.EqualFold(b.Sensor, sensor) {
-				kept = append(kept, b)
-				continue
-			}
-			skipped = append(skipped, fmt.Sprintf("%s (%s)", cmp.Or(b.Heading, "unnamed"), b.Sensor))
-		}
-		blocks = kept
-	}
-
 	base := name
 	if base == "" {
 		base = CleanName(cmp.Or(linkTitle, art.Title))
 	}
-	names := make([]string, len(blocks))
-	count := map[string]int{}
+	pageSensors := recipe.MergeSensors(recipe.SensorsIn(art.Title+" "+linkTitle+" "+u), listSensors)
+
+	out := make([]Found, 0, len(blocks))
 	for i, b := range blocks {
-		names[i] = base
+		n := base
 		if len(blocks) > 1 {
-			names[i] = cmp.Or(CleanName(b.Heading), fmt.Sprintf("%s #%d", base, i+1))
+			n = cmp.Or(CleanName(b.Heading), fmt.Sprintf("%s #%d", base, i+1))
 		}
-		count[names[i]]++
-	}
-	seen := map[string]int{}
-	for i, b := range blocks {
-		r := b.Recipe
-		r.URL, r.Source, r.Name = u, source, names[i]
-		if count[names[i]] > 1 {
-			seen[names[i]]++
-			r.Name = fmt.Sprintf("%s #%d", names[i], seen[names[i]])
+		sensors := pageSensors
+		if b.Sensor != "" {
+			sensors = recipe.SensorsIn(b.Sensor)
 		}
-		recipes = append(recipes, r)
+		out = append(out, Found{Name: n, Variant: &recipe.Variant{
+			Sensors: sensors, URL: u, Source: source, Settings: *b.Settings,
+		}})
 	}
-	return recipes, skipped
+	return out
+}
+
+// Merge groups variants by recipe name into recipes, sorted by name. Names
+// are compared without case, curly quotes or extra spaces, so "Reggie's
+// Portra" and "Reggie’s Portra" are one recipe. Variants with identical
+// settings become one, with their sensors combined. The recipe takes the name
+// of its newest-sensor variant.
+func Merge(found []Found) []*recipe.Recipe {
+	byKey := map[string]*recipe.Recipe{}
+	var order []string
+	for _, f := range found {
+		k := nameKey(f.Name)
+		r, ok := byKey[k]
+		if !ok {
+			r = &recipe.Recipe{Name: f.Name}
+			byKey[k] = r
+			order = append(order, k)
+		}
+		if same := slices.IndexFunc(r.Variants, func(v *recipe.Variant) bool {
+			return Fingerprint(&v.Settings) == Fingerprint(&f.Variant.Settings)
+		}); same >= 0 {
+			r.Variants[same].Sensors = recipe.MergeSensors(r.Variants[same].Sensors, f.Variant.Sensors)
+			continue
+		}
+		r.Variants = append(r.Variants, f.Variant)
+	}
+
+	out := make([]*recipe.Recipe, 0, len(order))
+	for _, k := range order {
+		r := byKey[k]
+		slices.SortStableFunc(r.Variants, func(a, b *recipe.Variant) int {
+			return cmp.Compare(newest(a.Sensors), newest(b.Sensors))
+		})
+		for _, f := range found {
+			if nameKey(f.Name) == k && f.Variant == r.Variants[0] {
+				r.Name = f.Name
+				break
+			}
+		}
+		out = append(out, r)
+	}
+	slices.SortStableFunc(out, func(a, b *recipe.Recipe) int {
+		return cmp.Compare(nameKey(a.Name), nameKey(b.Name))
+	})
+	return out
+}
+
+// newest ranks a sensor list by its newest sensor: 0 for X-Trans V, higher
+// for older ones, highest for none.
+func newest(sensors []string) int {
+	for i, s := range recipe.Sensors {
+		if slices.Contains(sensors, s) {
+			return i
+		}
+	}
+	return len(recipe.Sensors)
+}
+
+func nameKey(name string) string {
+	r := strings.NewReplacer("’", "'", "‘", "'", "“", `"`, "”", `"`)
+	return strings.Join(strings.Fields(strings.ToLower(r.Replace(name))), " ")
 }
 
 // get returns the page body, from the cache unless fresh is set.

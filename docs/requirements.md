@@ -69,6 +69,7 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
   |---|---|
   | `FilmSimulation` | `Classic Chrome` |
   | `Recipe` | `Kodak Gold 200` (empty when there's no match) |
+  | `Variant` | the sensors of the matched variant, e.g. `X-Trans IV` |
   | `Match` | `exact`, `partial` or `none` |
   | `Score` | `2` |
   | `Differences` | `Clarity 0 (recipe −2)` |

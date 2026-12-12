@@ -33,17 +33,47 @@ func (r *Result) JSON() ([]byte, error) {
 }
 
 // Report is a Markdown summary for checking a scrape by hand: what failed,
-// what needs a name, what couldn't be parsed and which recipes look alike.
+// what needs a name, what couldn't be parsed, what was merged and which
+// recipes look alike.
 func (r *Result) Report() string {
-	var b strings.Builder
-	p := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
+	w := &reportWriter{}
+	w.summary(r)
+	w.pageSections(r)
+	w.recipeSections(r)
+	w.tables(r)
+	return w.b.String()
+}
 
-	fetched, cached, failed, empty := 0, 0, 0, 0
+type reportWriter struct {
+	b strings.Builder
+}
+
+func (w *reportWriter) printf(format string, args ...any) {
+	fmt.Fprintf(&w.b, format, args...)
+}
+
+func (w *reportWriter) section(title, intro string, lines []string) {
+	w.printf("## %s (%d)\n\n", title, len(lines))
+	if len(lines) == 0 {
+		w.printf("None.\n\n")
+		return
+	}
+	if intro != "" {
+		w.printf("%s\n\n", intro)
+	}
+	for _, l := range lines {
+		w.printf("- %s\n", l)
+	}
+	w.printf("\n")
+}
+
+func (w *reportWriter) summary(r *Result) {
+	fetched, cached, failed, empty, variants := 0, 0, 0, 0, 0
 	for _, pg := range r.Pages {
 		switch {
 		case pg.Err != "":
 			failed++
-		case len(pg.Recipes) == 0:
+		case len(pg.Found) == 0:
 			empty++
 		}
 		if pg.Err == "" {
@@ -54,124 +84,133 @@ func (r *Result) Report() string {
 			}
 		}
 	}
-
-	p("# Scrape report\n\n")
-	p("Generated %s.\n\n", r.Time.Format("2006-01-02 15:04"))
-	p("| | |\n|---|---|\n")
-	p("| Listing pages | %d |\n", len(r.Listings))
-	p("| Articles | %d (%d fetched, %d from cache) |\n", len(r.Pages), fetched, cached)
-	p("| Recipes | %d |\n", len(r.Recipes))
-	p("| Failed articles | %d |\n", failed)
-	p("| Articles without a recipe | %d |\n\n", empty)
-
-	section := func(title, intro string, lines []string) {
-		p("## %s (%d)\n\n", title, len(lines))
-		if len(lines) == 0 {
-			p("None.\n\n")
-			return
-		}
-		if intro != "" {
-			p("%s\n\n", intro)
-		}
-		for _, l := range lines {
-			p("- %s\n", l)
-		}
-		p("\n")
+	for _, rc := range r.Recipes {
+		variants += len(rc.Variants)
 	}
+	w.printf("# Scrape report\n\n")
+	w.printf("Generated %s.\n\n", r.Time.Format("2006-01-02 15:04"))
+	w.printf("| | |\n|---|---|\n")
+	w.printf("| Listing pages | %d |\n", len(r.Listings))
+	w.printf("| Articles | %d (%d fetched, %d from cache) |\n", len(r.Pages), fetched, cached)
+	w.printf("| Recipes | %d (%d variants) |\n", len(r.Recipes), variants)
+	w.printf("| Failed articles | %d |\n", failed)
+	w.printf("| Articles without a recipe | %d |\n\n", empty)
+}
 
-	var lines []string
+func (w *reportWriter) pageSections(r *Result) {
+	var failed, empty, several []string
 	for _, pg := range r.Pages {
-		if pg.Err != "" {
-			lines = append(lines, fmt.Sprintf("<%s>: %s", pg.URL, pg.Err))
-		}
-	}
-	section("Failed articles", "", lines)
-
-	lines = nil
-	for _, pg := range r.Pages {
-		if pg.Err == "" && len(pg.Recipes) == 0 {
-			lines = append(lines, fmt.Sprintf("%s <%s>", cmp.Or(pg.Title, "(no title)"), pg.URL))
-		}
-	}
-	section("Articles without a recipe", "Not a recipe page, or a layout the parser doesn't know. Check, and add an override if needed.", lines)
-
-	lines = nil
-	for _, pg := range r.Pages {
-		if len(pg.Recipes) > 1 {
-			names := make([]string, len(pg.Recipes))
-			for i, rc := range pg.Recipes {
-				names[i] = rc.Name
+		switch {
+		case pg.Err != "":
+			failed = append(failed, fmt.Sprintf("<%s>: %s", pg.URL, pg.Err))
+		case len(pg.Found) == 0:
+			empty = append(empty, fmt.Sprintf("%s <%s>", cmp.Or(pg.Title, "(no title)"), pg.URL))
+		case len(pg.Found) > 1:
+			names := make([]string, len(pg.Found))
+			for i, f := range pg.Found {
+				names[i] = label(f.Name, f.Variant)
 			}
-			lines = append(lines, fmt.Sprintf("%s <%s>: %s", pg.Title, pg.URL, strings.Join(names, "; ")))
+			several = append(several, fmt.Sprintf("%s <%s>: %s", pg.Title, pg.URL, strings.Join(names, "; ")))
 		}
 	}
-	section("Articles with several recipes", "Check the names; rename in overrides.json if needed.", lines)
+	w.section("Failed articles", "", failed)
+	w.section("Articles without a recipe", "Not a recipe page, or a layout the parser doesn't know. Check, and add an override if needed.", empty)
+	w.section("Articles with several recipes", "Check the names; rename in overrides.json if needed.", several)
+}
 
-	lines = nil
-	for _, pg := range r.Pages {
-		if len(pg.Skipped) > 0 {
-			lines = append(lines, fmt.Sprintf("%s <%s>: %s", pg.Title, pg.URL, strings.Join(pg.Skipped, "; ")))
-		}
-	}
-	section("Versions for other sensors (skipped)", "The article gives the recipe in several versions; only the one for the chosen sensor is kept.", lines)
-
-	lines = nil
-	for _, rc := range r.Recipes {
-		for _, u := range rc.Unparsed {
-			lines = append(lines, fmt.Sprintf("**%s**: `%s`", rc.Name, u))
-		}
-	}
-	section("Setting lines that couldn't be read", "", lines)
-
-	lines = nil
-	for _, rc := range r.Recipes {
-		if alts := alternatives(rc); len(alts) > 0 {
-			lines = append(lines, fmt.Sprintf("**%s**: %s", rc.Name, strings.Join(alts, "; ")))
-		}
-	}
-	section("Recipes with alternatives", "Any of the listed values counts as a match.", lines)
-
-	lines = nil
-	for _, rc := range r.Recipes {
-		if miss := missing(rc); len(miss) > 0 {
-			lines = append(lines, fmt.Sprintf("**%s**: no %s", rc.Name, strings.Join(miss, ", ")))
-		}
-	}
-	section("Recipes missing core settings", "Missing settings are ignored when matching, so these match more loosely.", lines)
-
+func (w *reportWriter) recipeSections(r *Result) {
+	var merged, unparsed, alts, miss []string
 	groups := map[string][]string{}
 	for _, rc := range r.Recipes {
-		fp := Fingerprint(rc)
-		groups[fp] = append(groups[fp], rc.Name)
+		if len(rc.Variants) > 1 {
+			parts := make([]string, len(rc.Variants))
+			for i, v := range rc.Variants {
+				parts[i] = fmt.Sprintf("%s <%s>", sensorText(v.Sensors), v.URL)
+			}
+			merged = append(merged, fmt.Sprintf("**%s**: %s", rc.Name, strings.Join(parts, "; ")))
+		}
+		for _, v := range rc.Variants {
+			l := label(rc.Name, v)
+			for _, u := range v.Unparsed {
+				unparsed = append(unparsed, fmt.Sprintf("**%s**: `%s`", l, u))
+			}
+			if a := alternatives(&v.Settings); len(a) > 0 {
+				alts = append(alts, fmt.Sprintf("**%s**: %s", l, strings.Join(a, "; ")))
+			}
+			if m := missing(&v.Settings); len(m) > 0 {
+				miss = append(miss, fmt.Sprintf("**%s**: no %s", l, strings.Join(m, ", ")))
+			}
+			fp := Fingerprint(&v.Settings)
+			groups[fp] = append(groups[fp], l)
+		}
 	}
-	lines = nil
+	var same []string
 	for _, names := range groups {
 		if len(names) > 1 {
-			lines = append(lines, strings.Join(names, " = "))
+			same = append(same, strings.Join(names, " = "))
 		}
 	}
-	slices.Sort(lines)
-	section("Recipes with identical settings", "These can't be told apart from a photo; both names are shown.", lines)
+	slices.Sort(same)
+	w.section("Recipes with several variants", "Versions with the same name, merged into one recipe. Check that they really are the same recipe.", merged)
+	w.section("Setting lines that couldn't be read", "", unparsed)
+	w.section("Recipes with alternatives", "Any of the listed values counts as a match.", alts)
+	w.section("Recipes missing core settings", "Missing settings aren't compared, so these can only give a partial match on cameras that have them.", miss)
+	w.section("Different recipes with identical settings", "These can't be told apart from a photo; both names are shown.", same)
+}
 
+func (w *reportWriter) tables(r *Result) {
 	counts := map[string]int{}
+	sensorCounts := map[string]int{}
 	for _, rc := range r.Recipes {
-		for _, s := range rc.FilmSimulation {
+		for _, s := range rc.FilmSimulations() {
 			counts[s]++
 		}
+		sensors := rc.SensorList()
+		for _, s := range sensors {
+			sensorCounts[s]++
+		}
+		if len(sensors) == 0 {
+			sensorCounts["unknown"]++
+		}
 	}
-	p("## Recipes per film simulation\n\n| Film simulation | Recipes |\n|---|---|\n")
-	sims := slices.SortedFunc(maps.Keys(counts), func(a, b string) int {
-		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
-	})
-	for _, s := range sims {
-		p("| %s | %d |\n", s, counts[s])
+	w.printf("## Recipes per film simulation\n\n| Film simulation | Recipes |\n|---|---|\n")
+	for _, s := range sortedByCount(counts) {
+		w.printf("| %s | %d |\n", s, counts[s])
+	}
+	w.printf("\n## Recipes per sensor\n\n| Sensor | Recipes |\n|---|---|\n")
+	for _, s := range append(slices.Clone(recipe.Sensors), "unknown") {
+		if sensorCounts[s] > 0 {
+			w.printf("| %s | %d |\n", s, sensorCounts[s])
+		}
 	}
 
-	p("\n## All recipes (%d)\n\n| Recipe | Film simulation | Source | Article |\n|---|---|---|---|\n", len(r.Recipes))
+	w.printf("\n## All recipes (%d)\n\n| Recipe | Film simulation | Sensors | Articles |\n|---|---|---|---|\n", len(r.Recipes))
 	for _, rc := range r.Recipes {
-		p("| %s | %s | %s | <%s> |\n", cell(rc.Name), cell(strings.Join(rc.FilmSimulation, " / ")), rc.Source, rc.URL)
+		links := make([]string, 0, len(rc.Variants))
+		for _, v := range rc.Variants {
+			links = append(links, fmt.Sprintf("<%s>", v.URL))
+		}
+		w.printf("| %s | %s | %s | %s |\n", cell(rc.Name), cell(strings.Join(rc.FilmSimulations(), " / ")),
+			cell(sensorText(rc.SensorList())), strings.Join(slices.Compact(links), " "))
 	}
-	return b.String()
+}
+
+// label names a variant in the report: "Kodachrome 64 [X-Trans IV]".
+func label(name string, v *recipe.Variant) string {
+	return fmt.Sprintf("%s [%s]", name, sensorText(v.Sensors))
+}
+
+func sensorText(sensors []string) string {
+	if len(sensors) == 0 {
+		return "sensor unknown"
+	}
+	return strings.Join(sensors, ", ")
+}
+
+func sortedByCount(counts map[string]int) []string {
+	return slices.SortedFunc(maps.Keys(counts), func(a, b string) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
+	})
 }
 
 // cell escapes text for a Markdown table cell.
@@ -179,11 +218,11 @@ func cell(s string) string {
 	return strings.ReplaceAll(s, "|", `\|`)
 }
 
-// Fingerprint is the recipe's settings without name, links and the
-// informational fields, for spotting recipes that can't be told apart.
-func Fingerprint(rc *recipe.Recipe) string {
-	c := *rc
-	c.Name, c.URL, c.Source, c.ISO, c.Exposure, c.Unparsed = "", "", "", "", "", nil
+// Fingerprint is a variant's settings without the informational fields, for
+// spotting variants that can't be told apart.
+func Fingerprint(s *recipe.Settings) string {
+	c := *s
+	c.ISO, c.Exposure, c.Unparsed = "", "", nil
 	b, err := json.Marshal(c)
 	if err != nil {
 		return "error: " + err.Error()
@@ -191,7 +230,7 @@ func Fingerprint(rc *recipe.Recipe) string {
 	return string(b)
 }
 
-func alternatives(rc *recipe.Recipe) []string {
+func alternatives(rc *recipe.Settings) []string {
 	var out []string
 	add := func(name string, n int, vals any) {
 		if n > 1 {
@@ -214,7 +253,7 @@ func alternatives(rc *recipe.Recipe) []string {
 	return out
 }
 
-func missing(rc *recipe.Recipe) []string {
+func missing(rc *recipe.Settings) []string {
 	var out []string
 	bw := len(rc.FilmSimulation) > 0 && (strings.HasPrefix(rc.FilmSimulation[0], "Acros") ||
 		strings.HasPrefix(rc.FilmSimulation[0], "Monochrome") || rc.FilmSimulation[0] == "Sepia")

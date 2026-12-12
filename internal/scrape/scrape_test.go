@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -168,8 +169,9 @@ func TestRun(t *testing.T) {
 
 	report := res.Report()
 	for _, want := range []string{
-		"## Failed articles (1)", "## Articles with several recipes (1)", "Extra Gold = Kodak Gold 200",
-		"## All recipes (4)", "| Extra Gold | Classic Chrome | extra | <https://fujixweekly.com/2022/06/11/extra-page/> |",
+		"## Failed articles (1)", "## Articles with several recipes (1)", "Extra Gold [X-Trans V] = Kodak Gold 200 [X-Trans V]",
+		"## All recipes (4)", "| Extra Gold | Classic Chrome | X-Trans V | <https://fujixweekly.com/2022/06/11/extra-page/> |",
+		"| Fujicolor Pro 160NS Pulled -1 | Pro Neg. Hi | X-Trans V |",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)
@@ -213,7 +215,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestRecipesFromSensorVersions(t *testing.T) {
+func TestVariantsAndMerge(t *testing.T) {
 	block := func(fxBlue string) string {
 		return "Film Simulation: Classic Chrome\nGrain Effect: Weak, Small\nColor Chrome Effect: Off\nColor Chrome FX Blue: " + fxBlue +
 			"\nWhite Balance: 4350K, +6 Red & -8 Blue\nDynamic Range: DR-P Strong\nColor: +4\nSharpness: -2\nClarity: -3\n"
@@ -223,21 +225,44 @@ func TestRecipesFromSensorVersions(t *testing.T) {
 		"\nIndoor Angouleme (X-Trans V)\n\n" + strings.Replace(block("Weak"), "Classic Chrome", "Nostalgic Neg.", 1)
 	art := &Article{Title: "Getting a Wes Anderson Look", Lines: strings.Split(text, "\n")}
 
-	recipes, skipped := recipesFrom(art, "", "Vibrant Arizona", "u", "listing", "X-Trans V")
-	if len(recipes) != 2 || recipes[0].Name != "Vibrant Arizona" || recipes[1].Name != "Indoor Angouleme" {
-		t.Fatalf("recipes = %v", names(recipes))
+	found := variantsFrom(art, "", "Vibrant Arizona", "https://fujixweekly.com/wes/", "listing", []string{"X-Trans V"})
+	if len(found) != 3 || found[0].Name != "Vibrant Arizona" || found[1].Name != "Vibrant Arizona" || found[2].Name != "Indoor Angouleme" {
+		t.Fatalf("found = %+v", found)
 	}
-	if recipes[0].ColorChromeFXBlue[0] != "Weak" {
-		t.Errorf("kept the wrong version: FX Blue %v", recipes[0].ColorChromeFXBlue)
-	}
-	if len(skipped) != 1 || skipped[0] != "Vibrant Arizona (X-Trans IV)" {
-		t.Errorf("skipped = %v", skipped)
+	if !reflect.DeepEqual(found[1].Variant.Sensors, []string{"X-Trans IV"}) {
+		t.Errorf("heading sensor not used: %v", found[1].Variant.Sensors)
 	}
 
-	// Without a sensor, every version is kept; same names get numbers.
-	recipes, skipped = recipesFrom(art, "", "Vibrant Arizona", "u", "listing", "")
-	if got := names(recipes); len(got) != 3 || got[0] != "Vibrant Arizona #1" || got[1] != "Vibrant Arizona #2" || len(skipped) != 0 {
-		t.Errorf("recipes = %v, skipped = %v", got, skipped)
+	// The same recipe from another article, for X-Trans IV with identical
+	// settings, and with a curly apostrophe variant of a name.
+	other := Found{Name: "VIBRANT  Arizona", Variant: &recipe.Variant{
+		Sensors: []string{"X-Trans III"}, URL: "https://fujixweekly.com/other/", Settings: found[1].Variant.Settings,
+	}}
+	recipes := Merge(append(found, other))
+	if got := names(recipes); !reflect.DeepEqual(got, []string{"Indoor Angouleme", "Vibrant Arizona"}) {
+		t.Fatalf("recipes = %v", got)
+	}
+	va := recipes[1]
+	if len(va.Variants) != 2 {
+		t.Fatalf("Vibrant Arizona has %d variants, want 2 (identical settings merged)", len(va.Variants))
+	}
+	if !reflect.DeepEqual(va.Variants[0].Sensors, []string{"X-Trans V"}) || va.Variants[0].ColorChromeFXBlue[0] != "Weak" {
+		t.Errorf("first variant should be the X-Trans V one: %+v", va.Variants[0])
+	}
+	if !reflect.DeepEqual(va.Variants[1].Sensors, []string{"X-Trans IV", "X-Trans III"}) {
+		t.Errorf("merged sensors = %v", va.Variants[1].Sensors)
+	}
+	if !reflect.DeepEqual(va.SensorList(), []string{"X-Trans V", "X-Trans IV", "X-Trans III"}) {
+		t.Errorf("SensorList = %v", va.SensorList())
+	}
+}
+
+func TestMergeCurlyQuotes(t *testing.T) {
+	a := Found{Name: "Reggie's Portra", Variant: &recipe.Variant{Sensors: []string{"X-Trans IV"}, Color: []int{2}}}
+	b := Found{Name: "Reggie’s Portra", Variant: &recipe.Variant{Sensors: []string{"X-Trans V"}, Color: []int{1}}}
+	recipes := Merge([]Found{a, b})
+	if len(recipes) != 1 || len(recipes[0].Variants) != 2 || recipes[0].Name != "Reggie’s Portra" {
+		t.Errorf("got %+v", recipes)
 	}
 }
 
@@ -251,7 +276,7 @@ func names(rs []*recipe.Recipe) []string {
 
 // Recipes with D-Range Priority have no highlight or shadow; that's not missing.
 func TestMissingWithDRangePriority(t *testing.T) {
-	r := &recipe.Recipe{DRangePriority: []string{"Strong"}}
+	r := &recipe.Settings{DRangePriority: []string{"Strong"}}
 	for _, m := range missing(r) {
 		if m == "highlight" || m == "shadow" {
 			t.Errorf("missing = %v", missing(r))
