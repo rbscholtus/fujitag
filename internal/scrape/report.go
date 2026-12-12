@@ -108,6 +108,14 @@ func (r *Result) Report() string {
 	section("Articles with several recipes", "Check the names; rename in overrides.json if needed.", lines)
 
 	lines = nil
+	for _, pg := range r.Pages {
+		if len(pg.Skipped) > 0 {
+			lines = append(lines, fmt.Sprintf("%s <%s>: %s", pg.Title, pg.URL, strings.Join(pg.Skipped, "; ")))
+		}
+	}
+	section("Versions for other sensors (skipped)", "The article gives the recipe in several versions; only the one for the chosen sensor is kept.", lines)
+
+	lines = nil
 	for _, rc := range r.Recipes {
 		for _, u := range rc.Unparsed {
 			lines = append(lines, fmt.Sprintf("**%s**: `%s`", rc.Name, u))
@@ -217,8 +225,11 @@ func missing(rc *recipe.Recipe) []string {
 	}
 	check("white balance", len(rc.WhiteBalance))
 	check("dynamic range", len(rc.DynamicRange)+len(rc.DRangePriority))
-	check("highlight", len(rc.Highlight))
-	check("shadow", len(rc.Shadow))
+	if len(rc.DRangePriority) == 0 {
+		// D-Range Priority sets highlight and shadow itself.
+		check("highlight", len(rc.Highlight))
+		check("shadow", len(rc.Shadow))
+	}
 	if !bw {
 		check("color", len(rc.Color))
 		check("color chrome effect", len(rc.ColorChromeEffect))

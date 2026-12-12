@@ -33,7 +33,7 @@ What it does:
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...). See [recipes.md](recipes.md).
 5. Writes `recipes.json` and `scrape-report.md`.
 
-Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings, recipes with identical settings, the number of recipes per film simulation, and a table of all recipes found (name, film simulation, source, article link).
+Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), versions for other sensors that were skipped, setting lines that couldn't be read, recipes with alternatives, recipes missing core settings, recipes with identical settings, the number of recipes per film simulation, and a table of all recipes found (name, film simulation, source, article link).
 
 | Flag | Default | |
 |---|---|---|
@@ -46,6 +46,7 @@ Check the report after every scrape. It lists failed articles, articles without 
 | `-offline` | off | use only the cache, never fetch |
 | `-limit N` | 0 (all) | read at most N articles |
 | `-delay D` | `3s` | minimum time between requests |
+| `-sensor S` | `X-Trans V` | on articles that give a recipe in versions for several sensors ("Vibrant Arizona (X-Trans V)" and "(X-Trans IV)"), keep only this one; `""` keeps all |
 
 The scraped recipes and saved pages are for your own use. Don't publish them: the recipes are Fuji X Weekly's work, and the site is funded by its app and supporters.
 

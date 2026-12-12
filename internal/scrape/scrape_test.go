@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/rbscholtus/fujitag/internal/fetch"
+	"github.com/rbscholtus/fujitag/internal/recipe"
 )
 
 func readTestdata(t *testing.T, name string) []byte {
@@ -211,3 +212,49 @@ func rewrite(target string) http.RoundTripper {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestRecipesFromSensorVersions(t *testing.T) {
+	block := func(fxBlue string) string {
+		return "Film Simulation: Classic Chrome\nGrain Effect: Weak, Small\nColor Chrome Effect: Off\nColor Chrome FX Blue: " + fxBlue +
+			"\nWhite Balance: 4350K, +6 Red & -8 Blue\nDynamic Range: DR-P Strong\nColor: +4\nSharpness: -2\nClarity: -3\n"
+	}
+	text := "Intro text.\n\nVibrant Arizona (X-Trans V)\n\nA caption – Buckeye, AZ – Fujifilm X-T5\n\n" + block("Weak") +
+		"\nExample photographs:\n\nVibrant Arizona (X-Trans IV)\n\n" + block("Strong") +
+		"\nIndoor Angouleme (X-Trans V)\n\n" + strings.Replace(block("Weak"), "Classic Chrome", "Nostalgic Neg.", 1)
+	art := &Article{Title: "Getting a Wes Anderson Look", Lines: strings.Split(text, "\n")}
+
+	recipes, skipped := recipesFrom(art, "", "Vibrant Arizona", "u", "listing", "X-Trans V")
+	if len(recipes) != 2 || recipes[0].Name != "Vibrant Arizona" || recipes[1].Name != "Indoor Angouleme" {
+		t.Fatalf("recipes = %v", names(recipes))
+	}
+	if recipes[0].ColorChromeFXBlue[0] != "Weak" {
+		t.Errorf("kept the wrong version: FX Blue %v", recipes[0].ColorChromeFXBlue)
+	}
+	if len(skipped) != 1 || skipped[0] != "Vibrant Arizona (X-Trans IV)" {
+		t.Errorf("skipped = %v", skipped)
+	}
+
+	// Without a sensor, every version is kept; same names get numbers.
+	recipes, skipped = recipesFrom(art, "", "Vibrant Arizona", "u", "listing", "")
+	if got := names(recipes); len(got) != 3 || got[0] != "Vibrant Arizona #1" || got[1] != "Vibrant Arizona #2" || len(skipped) != 0 {
+		t.Errorf("recipes = %v, skipped = %v", got, skipped)
+	}
+}
+
+func names(rs []*recipe.Recipe) []string {
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = r.Name
+	}
+	return out
+}
+
+// Recipes with D-Range Priority have no highlight or shadow; that's not missing.
+func TestMissingWithDRangePriority(t *testing.T) {
+	r := &recipe.Recipe{DRangePriority: []string{"Strong"}}
+	for _, m := range missing(r) {
+		if m == "highlight" || m == "shadow" {
+			t.Errorf("missing = %v", missing(r))
+		}
+	}
+}

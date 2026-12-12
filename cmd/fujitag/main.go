@@ -82,6 +82,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	offline := fs.Bool("offline", false, "use only cached pages; never fetch")
 	limit := fs.Int("limit", 0, "read at most this many articles (0 = all)")
 	delay := fs.Duration("delay", 3*time.Second, "minimum time between requests to the site")
+	sensor := fs.String("sensor", "X-Trans V", "on articles with versions for several sensors, keep only this one (\"\" keeps all)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -110,6 +111,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		Refresh:  *refresh,
 		Offline:  *offline,
 		Limit:    *limit,
+		Sensor:   *sensor,
 		Client:   fetch.New(fetch.Options{Delay: *delay}),
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(stderr, format+"\n", a...)

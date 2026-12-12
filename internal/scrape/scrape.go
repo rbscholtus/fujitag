@@ -45,8 +45,12 @@ type Options struct {
 	Refresh  bool     // fetch articles again even if cached
 	Offline  bool     // never fetch; use only the cache (listings too)
 	Limit    int      // read at most this many articles (0 = all), for trying things out
-	Client   Getter
-	Logf     func(format string, args ...any)
+	// Sensor keeps, on pages that give a recipe in versions for several
+	// sensor generations, only the version for this one (e.g. "X-Trans V").
+	// Empty keeps all versions.
+	Sensor string
+	Client Getter
+	Logf   func(format string, args ...any)
 }
 
 // Page is the outcome for one article.
@@ -56,6 +60,7 @@ type Page struct {
 	Source  string // "listing" or "extra"
 	Cached  bool
 	Recipes []*recipe.Recipe
+	Skipped []string // versions for other sensors, as "Name (X-Trans IV)"
 	Err     string
 }
 
@@ -151,7 +156,7 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 			continue
 		}
 		p.Title = art.Title
-		p.Recipes = recipesFrom(art, it.name, it.title, it.url, it.source)
+		p.Recipes, p.Skipped = recipesFrom(art, it.name, it.title, it.url, it.source, opts.Sensor)
 		state := "fetched"
 		if cached {
 			state = "cached"
@@ -169,29 +174,48 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	return res, nil
 }
 
-// recipesFrom names the recipe blocks of one article. Several blocks on one
-// page get the heading above each block, or a number.
-func recipesFrom(art *Article, name, linkTitle, u, source string) []*recipe.Recipe {
+// recipesFrom names the recipe blocks of one article. On a page with versions
+// for several sensor generations, only the one for sensor is kept (when the
+// page has it); the others are returned as skipped. Several recipes on one
+// page are named after the heading above each, or numbered.
+func recipesFrom(art *Article, name, linkTitle, u, source, sensor string) (recipes []*recipe.Recipe, skipped []string) {
 	blocks := recipe.ParseLines(art.Lines)
+	if sensor != "" && slices.ContainsFunc(blocks, func(b recipe.Block) bool { return strings.EqualFold(b.Sensor, sensor) }) {
+		kept := blocks[:0:0]
+		for _, b := range blocks {
+			if b.Sensor == "" || strings.EqualFold(b.Sensor, sensor) {
+				kept = append(kept, b)
+				continue
+			}
+			skipped = append(skipped, fmt.Sprintf("%s (%s)", cmp.Or(b.Heading, "unnamed"), b.Sensor))
+		}
+		blocks = kept
+	}
+
 	base := name
 	if base == "" {
 		base = CleanName(cmp.Or(linkTitle, art.Title))
 	}
-	out := make([]*recipe.Recipe, 0, len(blocks))
+	names := make([]string, len(blocks))
+	count := map[string]int{}
+	for i, b := range blocks {
+		names[i] = base
+		if len(blocks) > 1 {
+			names[i] = cmp.Or(CleanName(b.Heading), fmt.Sprintf("%s #%d", base, i+1))
+		}
+		count[names[i]]++
+	}
+	seen := map[string]int{}
 	for i, b := range blocks {
 		r := b.Recipe
-		r.URL, r.Source, r.Name = u, source, base
-		if len(blocks) > 1 {
-			switch h := CleanName(b.Heading); {
-			case h != "" && !strings.EqualFold(h, base):
-				r.Name = h
-			default:
-				r.Name = fmt.Sprintf("%s #%d", base, i+1)
-			}
+		r.URL, r.Source, r.Name = u, source, names[i]
+		if count[names[i]] > 1 {
+			seen[names[i]]++
+			r.Name = fmt.Sprintf("%s #%d", names[i], seen[names[i]])
 		}
-		out = append(out, r)
+		recipes = append(recipes, r)
 	}
-	return out
+	return recipes, skipped
 }
 
 // get returns the page body, from the cache unless fresh is set.

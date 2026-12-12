@@ -70,6 +70,8 @@ var keyNames = map[string]key{
 	"saturation":              keyColor,
 	"sharpness":               keySharpness,
 	"sharpening":              keySharpness,
+	"sharpeness":              keySharpness,
+	"toning":                  keyMonochromatic,
 	"highisonr":               keyNoiseReduction,
 	"highisonoisereduction":   keyNoiseReduction,
 	"noisereduction":          keyNoiseReduction,
@@ -85,7 +87,8 @@ var keyNames = map[string]key{
 }
 
 var (
-	labelRE   = regexp.MustCompile(`^\s*([A-Za-z][A-Za-z .\-/&]{0,40}?)\s*:\s*(.*\S)\s*$`)
+	labelRE   = regexp.MustCompile(`^\s*([A-Za-z][A-Za-z .\-/&()]{0,40}?)\s*:\s*(.*\S)\s*$`)
+	parenRE   = regexp.MustCompile(`\([^)]*\)`)
 	numberRE  = regexp.MustCompile(`[+-]?\d+(?:\.\d+)?`)
 	orNumRE   = regexp.MustCompile(`(?i)\bor\s+([+-]?\d+(?:\.\d+)?)`)
 	redRE     = regexp.MustCompile(`(?i)([+-]?\d+)\s*(?:red|r\b)`)
@@ -104,18 +107,20 @@ var (
 )
 
 // ParseLines finds the recipe blocks in the text lines of an article and
-// returns one Recipe per block, in page order. Names are left empty; the
-// caller knows the page title. Heading holds the closest short line above each
-// block, which is useful for naming recipes on pages with several.
+// returns one Block per recipe, in page order. Names are left empty; the
+// caller knows the page title. Each block carries the nearest heading-like
+// line above it (for naming recipes on pages with several) and the sensor
+// generation that heading names, such as "X-Trans IV".
 func ParseLines(lines []string) []Block {
 	var blocks []Block
 	var cur *Recipe
-	var heading, lastText, simLine string
-	blank := 0
+	var heading, simLine string
+	cand := "" // last heading-like line since the previous block
 
 	flush := func() {
 		if cur != nil && cur.SettingCount() >= minSettings && len(cur.FilmSimulation) > 0 {
-			blocks = append(blocks, Block{Recipe: cur, Heading: heading})
+			name, sensor := splitSensor(heading)
+			blocks = append(blocks, Block{Recipe: cur, Heading: name, Sensor: sensor})
 		}
 		cur = nil
 	}
@@ -123,60 +128,106 @@ func ParseLines(lines []string) []Block {
 	for _, raw := range lines {
 		line := normalizeSpace(raw)
 		if line == "" {
-			blank++
 			continue
 		}
-		k, val := splitLabel(line)
+		k, val, labelled := splitLabel(line)
 		if k == keyNone {
-			// A bare film simulation name directly above a block
-			// ("PRO Neg. Hi" then "Dynamic Range: DR400" ...) is the
-			// block's film simulation, as on older multi-recipe pages.
-			if cur == nil && len(line) <= 40 && len(FilmSimulationsIn(line)) > 0 {
+			switch {
+			case labelled && cur != nil:
+				// An unknown "Label: value" line inside a block (a typo
+				// such as "Sharpeness", or a setting we don't know) is
+				// reported, and doesn't end the block.
+				cur.Unparsed = append(cur.Unparsed, line)
+				continue
+			case cur == nil && len(line) <= 40 && len(FilmSimulationsIn(line)) > 0:
+				// A bare film simulation name directly above a block
+				// ("PRO Neg. Hi" then "Dynamic Range: DR400" ...) is the
+				// block's film simulation, as on older multi-recipe pages.
 				simLine = line
-				blank = 0
 				continue
 			}
 			flush()
-			lastText, simLine = line, ""
-			blank = 0
+			simLine = ""
+			if isHeadingLike(line) {
+				cand = line
+			}
 			continue
 		}
 		if cur == nil {
 			cur = &Recipe{}
-			heading = ""
-			if lastText != "" && blank <= 2 && len(lastText) <= 80 && !strings.HasSuffix(lastText, ".") {
-				heading = lastText
-			}
+			heading, cand = cand, ""
 			if simLine != "" && k != keyFilmSim {
 				cur.FilmSimulation = FilmSimulationsIn(simLine)
 			}
 			simLine = ""
 		}
 		apply(cur, k, val, line)
-		blank = 0
 	}
 	flush()
 	return blocks
 }
 
-// Block is one recipe found in an article, with the short line above it.
+// Block is one recipe found in an article.
 type Block struct {
 	Recipe  *Recipe
-	Heading string
+	Heading string // nearest heading-like line above the block, sensor removed
+	Sensor  string // sensor generation named in that heading, e.g. "X-Trans IV"; "" if none
 }
 
-// splitLabel recognises "Key: value" setting lines.
-func splitLabel(line string) (key, string) {
+// isHeadingLike reports whether a text line could be a recipe heading such as
+// "Vibrant Arizona (X-Trans V)": short, not a sentence, not a photo caption
+// ("Title – Place – Fujifilm X-T5"), not a credit.
+func isHeadingLike(line string) bool {
+	if len(line) > 60 || strings.Contains(line, " - ") {
+		return false
+	}
+	if strings.ContainsAny(line[len(line)-1:], ".!?:,;") {
+		return false
+	}
+	low := strings.ToLower(line)
+	for _, p := range []string{"photo by", "find this", "find these", "help fuji", "$"} {
+		if strings.HasPrefix(low, p) {
+			return false
+		}
+	}
+	return true
+}
+
+// sensorRE finds a sensor generation in a heading: "(X-Trans V)",
+// "— X-Trans IV", "(X-H1)".
+var sensorRE = regexp.MustCompile(`(?i)\s*[(\-]?\s*\b(x-trans\s+(?:v|iv|iii|ii|i)|x-h1|gfx)\b\s*\)?`)
+
+// splitSensor removes a sensor generation from a heading and returns both,
+// e.g. "Vibrant Arizona (X-Trans V)" → "Vibrant Arizona", "X-Trans V".
+func splitSensor(heading string) (name, sensor string) {
+	m := sensorRE.FindStringSubmatchIndex(heading)
+	if m == nil {
+		return heading, ""
+	}
+	sensor = heading[m[2]:m[3]]
+	if strings.HasPrefix(strings.ToLower(sensor), "x-trans") {
+		sensor = "X-Trans " + strings.ToUpper(strings.TrimSpace(sensor[len("x-trans"):]))
+	} else {
+		sensor = strings.ToUpper(sensor)
+	}
+	name = strings.TrimSpace(heading[:m[0]] + heading[m[1]:])
+	return strings.TrimRight(name, " -—:"), sensor
+}
+
+// splitLabel recognises "Key: value" setting lines. labelled is true for any
+// "Label: value" line, known or not.
+func splitLabel(line string) (k key, val string, labelled bool) {
 	m := labelRE.FindStringSubmatch(line)
 	if m == nil {
-		return keyNone, ""
+		return keyNone, "", false
 	}
-	norm := nonAlnum.ReplaceAllString(strings.ToLower(m[1]), "")
+	label := parenRE.ReplaceAllString(m[1], "")
+	norm := nonAlnum.ReplaceAllString(strings.ToLower(label), "")
 	k, ok := keyNames[norm]
 	if !ok {
-		return keyNone, ""
+		return keyNone, "", true
 	}
-	return k, m[2]
+	return k, m[2], true
 }
 
 // apply parses one setting value into r. Values it can't read are recorded in
@@ -239,20 +290,44 @@ func apply(r *Recipe, k key, val, line string) {
 }
 
 // FilmSimulationsIn returns the canonical film simulations named in s, e.g.
-// "Classic Chrome", "Acros+R" for "Acros + Red Filter". Alternatives
-// ("Classic Chrome or Classic Negative") give more than one.
+// "Classic Chrome", or "Acros+R" for "Acros + Red Filter". Alternatives give
+// more than one: "Classic Chrome or Classic Negative", "Provia/STD" (the
+// second part isn't a film simulation and is ignored), and "Acros (including
+// +Ye, +R, or +G)" (Acros with any filter).
 func FilmSimulationsIn(s string) []string {
 	var out []string
-	for part := range strings.SplitSeq(strings.ToLower(s), " or ") {
-		if sim := canonicalSim(part); sim != "" && !slices.Contains(out, sim) {
+	add := func(sim string) {
+		if sim != "" && !slices.Contains(out, sim) {
 			out = append(out, sim)
+		}
+	}
+	outside, paren, _ := strings.Cut(strings.ToLower(s), "(")
+	for part := range strings.SplitSeq(outside, " or ") {
+		for alt := range strings.SplitSeq(part, "/") {
+			sim := canonicalSim(alt)
+			if sim != "Acros" && sim != "Monochrome" || paren == "" {
+				add(sim)
+				continue
+			}
+			// B&W filters in brackets: "(Yellow Filter)" names the
+			// filter; "(including +Ye, +R, or +G)" adds alternatives.
+			filters := filterRE.FindAllStringSubmatch(paren, -1)
+			if len(filters) == 0 || strings.Contains(paren, "including") || strings.Contains(paren, "include") {
+				add(sim)
+			}
+			for _, f := range filters {
+				add(canonicalSim(sim + " " + f[1] + f[2]))
+			}
 		}
 	}
 	return out
 }
 
+// filterRE finds B&W filter names: "+Ye", "+R", "Yellow", "Red Filter".
+var filterRE = regexp.MustCompile(`(?i)(?:\+\s*(ye|y|r|g)\b|\b(yellow|red|green)\b)`)
+
 func canonicalSim(s string) string {
-	s = strings.SplitN(s, "(", 2)[0] // "Classic Chrome (X-T5)" etc.
+	s = strings.ToLower(strings.SplitN(s, "(", 2)[0]) // "Classic Chrome (X-T5)" etc.
 	n := nonAlnum.ReplaceAllString(strings.ReplaceAll(s, "+", " plus "), "")
 	n = strings.ReplaceAll(n, "filter", "")
 	n = strings.ReplaceAll(n, "plus", "")

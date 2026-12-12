@@ -66,7 +66,16 @@ func TestParseVariants(t *testing.T) {
 		check func(r *Recipe) bool
 	}{
 		{"Film Simulation: Acros + R", func(r *Recipe) bool { return eq(r.FilmSimulation, "Acros+R") }},
-		{"Film Simulation: Monochrome (Yellow Filter)", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome") }},
+		{"Film Simulation: Monochrome (Yellow Filter)", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
+		{"Film Simulation: Provia/STD", func(r *Recipe) bool { return eq(r.FilmSimulation, "Provia") }},
+		{"Film Simulation: Acros (including +Ye, +R, or +G)", func(r *Recipe) bool {
+			return eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G")
+		}},
+		{"Monochromatic Color (Toning): WC 0 & MG 0 (Off)", func(r *Recipe) bool {
+			return r.MonoWarmCool[0] == 0 && r.MonoMagentaGreen[0] == 0
+		}},
+		{"Sharpeness: +1", func(r *Recipe) bool { return r.Sharpness[0] == 1 }},
+		{"Dynamic Range: DR-P Strong", func(r *Recipe) bool { return eq(r.DRangePriority, "Strong") }},
 		{"Film Simulation: Monochrome+Ye", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
 		{"Film Simulation: PRO Neg. Std", func(r *Recipe) bool { return eq(r.FilmSimulation, "Pro Neg. Std") }},
 		{"Film Simulation: Nostalgic Neg.", func(r *Recipe) bool { return eq(r.FilmSimulation, "Nostalgic Neg.") }},
@@ -114,7 +123,7 @@ func TestParseVariants(t *testing.T) {
 	}
 	for _, tt := range tests {
 		r := &Recipe{}
-		k, val := splitLabel(normalizeSpace(tt.line))
+		k, val, _ := splitLabel(normalizeSpace(tt.line))
 		if k == keyNone {
 			t.Errorf("%q: label not recognised", tt.line)
 			continue
@@ -128,7 +137,7 @@ func TestParseVariants(t *testing.T) {
 
 func TestParseUnparsed(t *testing.T) {
 	r := &Recipe{}
-	k, val := splitLabel("White Balance: whatever suits the light")
+	k, val, _ := splitLabel("White Balance: whatever suits the light")
 	apply(r, k, val, "White Balance: whatever suits the light")
 	if len(r.Unparsed) != 1 {
 		t.Errorf("Unparsed = %v, want the line", r.Unparsed)
@@ -188,4 +197,186 @@ func TestParseIgnoresStrayLines(t *testing.T) {
 
 func eq(got []string, want ...string) bool {
 	return reflect.DeepEqual(got, want)
+}
+
+// Excerpt of Fuji X Weekly's "Fujicolor NPS 160 Pulled" article (2021): a
+// bare film simulation line and a typo ("Sharpeness") in the middle of the
+// settings, which used to end the recipe there.
+const npsPulled = `Because it required the Classic Negative film simulation, Color Chrome FX Blue and Clarity, it's only compatible with the Fujifilm X-E4.
+
+Classic Negative
+
+Dynamic Range: DR400
+
+Highlight: -2
+
+Shadow: -2
+
+Color: -4
+
+Noise Reduction: -4
+
+Sharpeness: +1
+
+Clarity: -2
+
+Grain Effect: Weak, Small
+
+Color Chrome Effect: Weak
+
+Color Chrome Effect Blue: Strong
+
+White Balance: Auto, -1 Red & -4 Blue
+
+ISO: Auto, up to ISO 6400
+
+Exposure Compensation: +2/3 to +1 1/3 (typically)
+
+Example photographs, all camera-made JPEGs using this Fujicolor NPS 160 Pulled film simulation recipe:`
+
+func TestParseNPSPulled(t *testing.T) {
+	blocks := ParseLines(strings.Split(npsPulled, "\n"))
+	if len(blocks) != 1 {
+		t.Fatalf("got %d blocks, want 1", len(blocks))
+	}
+	r := blocks[0].Recipe
+	if !eq(r.FilmSimulation, "Classic Negative") || r.Sharpness[0] != 1 || r.Clarity[0] != -2 ||
+		!eq(r.ColorChromeFXBlue, "Strong") || !eq(r.WhiteBalance, WhiteBalanceAuto) || r.WBShiftBlue[0] != -4 {
+		t.Errorf("got %+v", r)
+	}
+}
+
+// Unknown "Label: value" lines inside a block are reported, not fatal.
+func TestParseUnknownLabelInBlock(t *testing.T) {
+	text := "Film Simulation: Classic Chrome\nDynamic Range: DR400\nHighlight: -1\nToe Curve: odd\nShadow: +1\nColor: +2\nClarity: 0"
+	blocks := ParseLines(strings.Split(text, "\n"))
+	if len(blocks) != 1 {
+		t.Fatalf("got %d blocks, want 1", len(blocks))
+	}
+	r := blocks[0].Recipe
+	if r.Clarity == nil || len(r.Unparsed) != 1 || r.Unparsed[0] != "Toe Curve: odd" {
+		t.Errorf("got %+v", r)
+	}
+}
+
+// Excerpt of "Kodak Plus-X 125" (2025): Acros with any filter, and a
+// "Monochromatic Color (Toning)" label.
+func TestParsePlusX(t *testing.T) {
+	text := `Film Simulation: Acros (including +Ye, +R, or +G)
+Monochromatic Color (Toning): WC 0 & MG 0 (Off)
+Dynamic Range: DR200
+Grain Effect: Weak, Large
+Color Chrome Effect: Strong
+Color Chrome FX Blue: Off
+White Balance: Daylight, +9 Red & +9 Blue
+Highlight: -1
+Shadow: +1
+Sharpness: -1
+High ISO NR: -4
+Clarity: +2`
+	blocks := ParseLines(strings.Split(text, "\n"))
+	if len(blocks) != 1 {
+		t.Fatalf("got %d blocks, want 1", len(blocks))
+	}
+	r := blocks[0].Recipe
+	if !eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G") || r.MonoWarmCool[0] != 0 || r.WBShiftBlue[0] != 9 {
+		t.Errorf("got %+v", r)
+	}
+}
+
+// Excerpt of "Getting a Wes Anderson Look ..." (2023): two recipes, each in
+// an X-Trans V and an X-Trans IV version, with captions and paragraphs
+// between the heading and the settings.
+const wesAnderson = `If you are after a Wes Anderson look, check out the four Film Simulation Recipes below!
+
+Vibrant Arizona (X-Trans V)
+
+Look that Way – Buckeye, AZ – Fujifilm X-T5 – Vibrant Arizona Recipe
+
+The Vibrant Arizona Film Simulation Recipe can be characterized as bright, colorful, and warm.
+
+Film Simulation: Classic Chrome
+Grain Effect: Weak, Small
+Color Chrome Effect: Off
+Color Chrome FX Blue: Weak
+White Balance: 4350K, +6 Red & -8 Blue
+Dynamic Range: DR-P Strong
+Color: +4
+Sharpness: -2
+High ISO NR: -4
+Clarity: -3
+
+Example photographs, all camera-made JPEGs using this Vibrant Arizona Film Simulation Recipe on my Fujifilm X-T5:
+
+Backyard Spring – Buckeye, AZ – Fujifilm X-T5
+
+Vibrant Arizona (X-Trans IV)
+
+Red Light – Avondale, AZ – Fujifilm X-E4 – Vibrant Arizona Recipe
+
+Film Simulation: Classic Chrome
+Grain Effect: Weak, Small
+Color Chrome Effect: Off
+Color Chrome FX Blue: Strong
+White Balance: 4350K, +6 Red & -8 Blue
+Dynamic Range: DR-P Strong
+Color: +4
+Sharpness: -2
+High ISO NR: -4
+Clarity: -3
+
+Asteroid City Edit
+
+Cyan
+
+Hue -30
+
+Yellow Pillow – Buckeye, AZ – Fujifilm X-T5 – Indoor Angouleme Recipe
+
+Indoor Angouleme (X-Trans V)
+
+This version of the Indoor Angouleme Film Simulation Recipe uses the new Nostalgic Neg. film simulation.
+
+Film Simulation: Nostalgic Neg.
+Grain Effect: Weak, Small
+Color Chrome Effect: Strong
+Color Chrome FX Blue: Weak
+White Balance: Auto Ambience Priority, -2 Red & -6 Blue
+Dynamic Range: DR400
+Highlight: -2
+Shadow: -2
+Color: -1
+Sharpness: -2
+High ISO NR: -4
+Clarity: -3`
+
+func TestParseHeadingsAndSensors(t *testing.T) {
+	blocks := ParseLines(strings.Split(wesAnderson, "\n"))
+	want := []struct{ heading, sensor string }{
+		{"Vibrant Arizona", "X-Trans V"},
+		{"Vibrant Arizona", "X-Trans IV"},
+		{"Indoor Angouleme", "X-Trans V"},
+	}
+	if len(blocks) != len(want) {
+		t.Fatalf("got %d blocks, want %d", len(blocks), len(want))
+	}
+	for i, w := range want {
+		if blocks[i].Heading != w.heading || blocks[i].Sensor != w.sensor {
+			t.Errorf("block %d: heading %q sensor %q, want %q %q", i, blocks[i].Heading, blocks[i].Sensor, w.heading, w.sensor)
+		}
+	}
+}
+
+func TestSplitSensor(t *testing.T) {
+	tests := []struct{ in, name, sensor string }{
+		{"Vibrant Arizona (X-Trans V)", "Vibrant Arizona", "X-Trans V"},
+		{"Vintage Eterna — X-Trans IV", "Vintage Eterna", "X-Trans IV"},
+		{"Vintage Eterna (X-H1)", "Vintage Eterna", "X-H1"},
+		{"Kodak Ektachrome E100VS v2", "Kodak Ektachrome E100VS v2", ""},
+	}
+	for _, tt := range tests {
+		if n, s := splitSensor(normalizeSpace(tt.in)); n != tt.name || s != tt.sensor {
+			t.Errorf("splitSensor(%q) = %q, %q; want %q, %q", tt.in, n, s, tt.name, tt.sensor)
+		}
+	}
 }

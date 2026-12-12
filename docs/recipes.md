@@ -25,10 +25,14 @@ The parser (`internal/recipe`) takes the article text, finds runs of these lines
 
 It also understands:
 
-- Other labels for the same setting: `Film Sim`, `Colour`, `Saturation`, `Highlights`, `Sharpening`, `Noise Reduction`, `Tone Curve: -1H & +1S`, `D-Range Priority`, `Monochromatic Color: WC +2 & MG -1`.
+- Other labels for the same setting: `Film Sim`, `Colour`, `Saturation`, `Highlights`, `Sharpening` (and the typo `Sharpeness`), `Noise Reduction`, `Tone Curve: -1H & +1S`, `D-Range Priority`, `Dynamic Range: DR-P Strong`, `Monochromatic Color: WC +2 & MG -1`. Text in brackets in a label is ignored: `Monochromatic Color (Toning)`.
+- Unknown `Label: value` lines inside a recipe are recorded as unparsed (and shown in the report) instead of ending the recipe.
+- Film simulation forms: `Provia/STD`, `Acros + R`, `Monochrome (Yellow Filter)` (= Monochrome+Ye), and `Acros (including +Ye, +R, or +G)` (Acros with any filter, as alternatives).
 - Typographic minus signs and dashes (`−1`, `–1`).
 - Alternatives: `Color Chrome FX Blue: Weak (or Off)` and `Shadow: +2 (or +1.5)` accept either value.
-- Older multi-recipe pages, where each recipe has a heading and a bare film simulation line (`PRO Neg. Hi`) instead of `Film Simulation: ...`. Each recipe is named after its heading.
+- Older multi-recipe pages, where each recipe has a heading and a bare film simulation line (`PRO Neg. Hi`) instead of `Film Simulation: ...`.
+- Pages with several recipes are named after the heading above each recipe: the last short line that isn't a sentence, a photo caption (`Title – Place – Fujifilm X-T5`) or a credit. Same names get numbers.
+- Sensor versions: a heading such as `Vibrant Arizona (X-Trans V)` / `(X-Trans IV)` / `(X-H1)` marks the version for that sensor. By default only the X-Trans V version is kept (`scrape -sensor`); the others are listed in the report.
 - White balance: Auto, Auto White Priority, Auto Ambience Priority, Daylight, Shade, Fluorescent 1–3, Incandescent, Underwater, and Kelvin (`5900K`), with shifts written as `+4 Red & -5 Blue` or `R +2 B -4`. No shift means 0/0.
 
 Lines it recognises but can't read end up in the recipe's `unparsed` list and in the scrape report.
