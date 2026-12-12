@@ -37,7 +37,7 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 | | Ease of writing | Disk clutter | Apps that show it | Risk to hand-written metadata | Notes |
 |---|---|---|---|---|---|
 | **Sidecar (.xmp)** | Easy and safe: a separate small file; the photo is never touched | One extra file per photo | FastRawViewer, Lightroom (raw files only), digiKam. Ignored by Apple Photos and Finder | Low, but lost when the photo is renamed or moved without it | `DSCF1234.xmp` is shared by `DSCF1234.RAF` and `.JPG` in FastRawViewer and Lightroom, so a recipe written there would appear on the RAF too (see principle 1). Only `DSCF1234.JPG.xmp` naming is safe |
-| **In the file (embedded)** | Easy with ExifTool; rewrites the JPEG/HEIF, keeping its date with `-P` | None | Apple Photos (at import), Finder, Lightroom, FastRawViewer, digiKam | Depends on the field (below) | Travels with the photo everywhere: copies, exports, uploads |
+| **In the file (embedded)** | Easy with ExifTool; rewrites the JPEG/HEIF, keeping its modified date with `-P` (confirmed in Finder) | None | Apple Photos (at import), Finder, Lightroom, FastRawViewer, digiKam | Depends on the field (below) | Travels with the photo everywhere: copies, exports, uploads |
 | **Title field** | Easy | None | Widest; Photos shows it most prominently | **Highest**: the field people fill in themselves | Option only (`-field title`), and only written when empty or holding fujitag's own value |
 | **Description / Caption field** | Easy; our line must be merged with any existing text | None | Photos (Caption), Finder, Lightroom (Caption), FastRawViewer (XMP panel, 1–3 lines), digiKam | **High** if overwritten; **low** when fujitag only replaces its own line | Used: it's what the recipe is |
 | **Keywords / Tags** | Easy; must be merged with existing keywords | None | Photos (Smart Albums), Lightroom, Finder, digiKam. FastRawViewer doesn't show them | **Low** with prefixed keywords (`Recipe: …`), so re-runs remove only ours | Option (`-field keywords`): for searching and filtering |
@@ -94,9 +94,9 @@ Based on the apps' documentation and user reports; to be checked on the Mac befo
 
 | App | Embedded in JPEG | Embedded in HEIF | JPEG sidecar | Shows |
 |---|---|---|---|---|
-| **FastRawViewer** | yes; uses the newer of embedded and sidecar (by `xmp:MetadataDate`) | only with *Preferences → XMP → Use XMP for HEIC/HEIF files* | yes | Description (XMP panel, Filmstrip tooltip) |
-| **Apple Photos** | yes, **at import only** | yes, at import | no | Caption, Keywords |
-| **Finder Get Info / Spotlight** | yes | yes | no | Description, Keywords |
+| **FastRawViewer** | yes; uses the newer of embedded and sidecar (by `xmp:MetadataDate`) | only with *Preferences → XMP → Use XMP for HEIC/HEIF files* | yes | Description (XMP panel, Filmstrip tooltip). Seen on X-T5 files: when it shows a RAW+JPEG pair as one item, it shows the RAF and its sidecar, so fujitag's line (in the JPG) isn't visible; open the JPGs to see it |
+| **Apple Photos** | yes, **at import only** | yes, at import | no | Caption and Keywords in the Info window only. Under the thumbnails it can show only the Title (*View → Metadata → Titles*), so use `-field title` to see the recipe in the grid |
+| **Finder Get Info / Spotlight** | yes | yes | no | Description and Keywords in Get Info (the same text twice when both are written); not in Gallery view by default. Nothing for the RAF, as intended |
 | **Lightroom Classic** | yes | yes (older versions used sidecars) | no (sidecars for raw files only) | Caption, Keywords |
 | **digiKam** | yes | yes (with its ExifTool backend) | yes (`.JPG.xmp` naming) | Caption, Tags |
 
