@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and writes it to XMP sidecars and/or into JPEG/HEIF files. Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md) and [docs/recipes.md](docs/recipes.md). Don't repeat their content here.
+fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and adds it to the description of JPEG/HEIF files (or their own sidecars). Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md) and [docs/recipes.md](docs/recipes.md). Don't repeat their content here.
 
 ## Keep the docs current
 
@@ -23,5 +23,5 @@ The project is pre-release: the docs describe what the code does **now**, plus t
 ## Code and commits
 
 - `gofmt`, `go vet ./...`, `go test ./...` and `golangci-lint run ./...` must pass before a commit.
-- Never modify RAF files. Writing into JPEG/HEIF only when the user chose `--write embedded` or `both`.
+- Never write a recipe to a RAF file or to a sidecar that applies to one (`DSCF1234.xmp`); the look is only applied to the JPEG/HEIF. Never overwrite a user's own description text, title or keywords: fujitag only replaces its own line and prefixed keywords.
 - Work on a branch, merge into `main` with `--ff-only` when asked. Don't push unless asked.

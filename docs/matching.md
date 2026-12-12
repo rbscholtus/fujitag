@@ -35,9 +35,9 @@ The score is the sum of the differences between the photo and a recipe:
 ## Result
 
 - **Exact**: the film simulation matches and the score is 0.
-- **Partial (≈)**: the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The Description lists what differs, e.g. `differs: WB Auto (recipe Daylight +4R/−5B)`.
-- **No match**: tie, or too far off. The Title is just the film simulation; the Description still lists the settings.
-- Several exact matches (recipes with identical settings): all names, `A / B`.
+- **Partial (≈)**: the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The description line says what differs, e.g. `Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: WB Auto (recipe Daylight +4R/−5B)`.
+- **No match**: tie, or too far off. The description line is just `Film Simulation: Velvia`; the fujitag `Settings` field still records the settings.
+- Several exact matches (recipes with identical settings): all names, `Recipe: A / B (Classic Chrome)`.
 
 The threshold and weights live in a config file, so they can be tuned on real shots without a new release. So "recipe loaded, white balance switched for the scene, everything else identical" is still a partial match.
 
@@ -46,4 +46,4 @@ The threshold and weights live in a config file, so they can be tuned on real sh
 1. Scrape report: the recipes in use must parse exactly as published.
 2. One reference shot per recipe in use: each must come out as an exact match. This also confirms how ExifTool encodes WB mode, WB shift and half-step tones on the X-T5.
 3. Dry run over a real shooting day; review the CSV and tune the threshold.
-4. Real run on a copy of one folder, checked in FastRawViewer and Apple Photos, then everything.
+4. Real run on a copy of one folder, checked in FastRawViewer, Finder and Apple Photos, then everything.
