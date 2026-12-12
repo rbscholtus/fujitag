@@ -316,3 +316,26 @@ func TestCleanNameCameras(t *testing.T) {
 		t.Errorf("CleanName = %q", got)
 	}
 }
+
+// A name in extra-urls.txt for an article that is on a listing replaces the
+// article's name (spelling fixes), without reading the article twice.
+func TestRunExtraRenamesListed(t *testing.T) {
+	srv, _ := fakeSite(t)
+	opts := Options{
+		Listings: []string{"https://fujixweekly.com/fujifilm-x-trans-v-recipes/"},
+		Extras:   []Extra{{URL: "https://fujixweekly.com/2023/10/24/kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe/", Name: "Kodak Gold 200 Fixed"}},
+		Skip:     []string{"https://fujixweekly.com/2024/05/01/two-recipes-on-one-page"},
+		CacheDir: t.TempDir(),
+		Client:   fetch.New(fetch.Options{Delay: time.Millisecond, Backoff: time.Millisecond, Retries: -1, Transport: rewrite(srv.URL)}),
+	}
+	res, err := Run(context.Background(), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(res.Recipes); !reflect.DeepEqual(got, []string{"Kodak Gold 200 Fixed"}) {
+		t.Errorf("recipes = %v (want the renamed one, and the skipped page left out)", got)
+	}
+	if len(res.Pages) != 2 { // Kodak Gold + PRO Negative 160C (not served); two-recipes skipped
+		t.Errorf("pages = %d, want 2", len(res.Pages))
+	}
+}

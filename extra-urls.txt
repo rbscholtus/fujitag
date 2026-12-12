@@ -1,12 +1,17 @@
 # Articles to read in addition to the listing pages (by default the X-Trans V
-# and X-Trans IV recipe indexes on fujixweekly.com).
+# and X-Trans IV recipe indexes on fujixweekly.com), and name corrections.
 #
-# One URL per line, optionally followed by "| Recipe name" to override the
-# name taken from the article title. Lines starting with # are ignored.
+# One URL per line, optionally followed by "| Recipe name". Lines starting
+# with # are ignored.
 #
-# Use this for recipes you shoot that aren't on a listing page. Articles that
-# are on a listing anyway are read once; a name given here still applies.
-# Tweaks to a recipe's settings go in overrides.json, not here.
+# - A URL that isn't on a listing page is read as well: use this for recipes
+#   you shoot that the listings don't include.
+# - A URL that is on a listing page is read once; the name given here replaces
+#   the one from the article. Use this to fix spelling mistakes in article
+#   titles. Recipes with the same name are merged, so a corrected name also
+#   joins the recipe it belongs to.
+#
+# Tweaks to a recipe's settings will go in overrides.json, not here.
 
-https://fujixweekly.com/2022/06/11/fujifilm-x-trans-iv-film-simulation-recipe-reggies-portra/ | Reggie's Portra
-https://fujixweekly.com/2021/05/30/fujifilm-x-trans-iv-x-pro3-x100v-x-t4-x-s10-x-e4-film-simulation-recipe-fujicolor-nps-160-pulled/ | Fujicolor NPS 160 Pulled
+# Name corrections
+https://fujixweekly.com/2020/04/03/my-fujifilm-x-t30-kodak-portra-160-film-simulation-recipe/ | Kodak Portra 160

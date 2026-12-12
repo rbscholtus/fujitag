@@ -8,3 +8,9 @@ https://fujixweekly.com/2023/04/29/can-ai-make-a-fujifilm-recipe-kodak-ektachrom
 # recipes each but don't list their settings in the usual form.
 https://fujixweekly.com/2024/05/16/fujifilm-x-t50-film-dial-settings-14-new-film-simulation-recipes-yes-14/
 https://fujixweekly.com/2025/03/28/universal-negative-14-fujifilm-x100vi-x-trans-v-film-simulation-recipes-yes-14/
+
+# Old X-T30 double-exposure recipes ("Exposure 1" + "Exposure 2" combined in
+# camera): a photo's metadata can't be matched to the pair reliably.
+https://fujixweekly.com/2020/02/24/my-fujifilm-bleach-bypass-film-simulation-recipe/
+https://fujixweekly.com/2020/02/24/my-fujifilm-x-t30-split-toned-bw-film-simulation-recipe/
+https://fujixweekly.com/2020/02/25/my-fujifilm-x-t30-vintage-color-fade-film-simulation-recipe/
