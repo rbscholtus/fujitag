@@ -102,7 +102,7 @@ func writeMatches(w, stderr io.Writer, m *match.Matcher, objs []map[string]any) 
 				names[i] = x.Recipe.Name
 			}
 			name = strings.Join(names, " / ")
-			variant = strings.Join(c.Variant.Sensors, ", ")
+			variant = match.VariantText(c)
 			score = strconv.FormatFloat(c.Score, 'f', -1, 64)
 		}
 		_ = cw.Write([]string{

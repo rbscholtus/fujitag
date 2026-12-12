@@ -73,8 +73,19 @@ func TestDecodeSpecialCases(t *testing.T) {
 			func(s *Shot) bool { return s.DynamicRange[0] == "Auto" }},
 		{"hdr", map[string]any{"FilmMode": 2816.0, "PictureMode": 48.0, "DynamicRangeSetting": 1.0, "DevelopmentDynamicRange": 800.0},
 			func(s *Shot) bool { return s.HDR && s.DynamicRange[0] == "800" }},
-		{"acros red", map[string]any{"FilmMode": "", "Saturation": 1281.0},
-			func(s *Shot) bool { return s.FilmSimulation[0] == "Acros+R" && len(s.Color) == 0 }},
+		// From X-T5 files, shot in menu order.
+		{"acros", map[string]any{"Saturation": 1280.0, "BWAdjustment": 0.0, "BWMagentaGreen": 0.0},
+			func(s *Shot) bool {
+				return s.FilmSimulation[0] == "Acros" && len(s.Color) == 0 && s.MonoWarmCool[0] == 0
+			}},
+		{"acros ye", map[string]any{"Saturation": 1282.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Acros+Ye" }},
+		{"acros r", map[string]any{"Saturation": 1281.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Acros+R" }},
+		{"acros g", map[string]any{"Saturation": 1283.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Acros+G" }},
+		{"monochrome", map[string]any{"Saturation": 768.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome" }},
+		{"monochrome ye", map[string]any{"Saturation": 770.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome+Ye" }},
+		{"monochrome r", map[string]any{"Saturation": 769.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome+R" }},
+		{"monochrome g", map[string]any{"Saturation": 771.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Monochrome+G" }},
+		{"sepia", map[string]any{"Saturation": 784.0}, func(s *Shot) bool { return s.FilmSimulation[0] == "Sepia" }},
 		{"color -4, sharpness +1", map[string]any{"FilmMode": 512.0, "Saturation": 1248.0, "Sharpness": 132.0, "HighlightTone": 32.0},
 			func(s *Shot) bool { return s.Color[0] == -4 && s.Sharpness[0] == 1 && s.Highlight[0] == -2 }},
 		{"grain off has no size", map[string]any{"FilmMode": 0.0, "GrainEffectRoughness": 0.0, "GrainEffectSize": 0.0},

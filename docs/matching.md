@@ -6,7 +6,7 @@ How fujitag decides which recipe a photo was taken with (`internal/photo` decode
 
 | Setting | ExifTool tag (`-n`) | Kind | Notes |
 |---|---|---|---|
-| Film simulation | `FilmMode`, `Saturation` | must match | `FilmMode`: 0x000 Provia, 0x120 Astia, 0x200/0x400 Velvia, 0x500 Pro Neg. Std, 0x501 Pro Neg. Hi, 0x600 Classic Chrome, 0x700 Eterna, 0x800 Classic Negative, 0x900 Eterna Bleach Bypass, 0xa00 Nostalgic Neg., 0xb00 Reala Ace. B&W sims are stored in `Saturation` (0x300–0x303 Monochrome, 0x310 Sepia, 0x500–0x503 Acros; filters R, Ye, G) |
+| Film simulation | `FilmMode`, `Saturation` | must match | `FilmMode`: 0x000 Provia, 0x120 Astia, 0x200/0x400 Velvia, 0x500 Pro Neg. Std, 0x501 Pro Neg. Hi, 0x600 Classic Chrome, 0x700 Eterna, 0x800 Classic Negative, 0x900 Eterna Bleach Bypass, 0xa00 Nostalgic Neg., 0xb00 Reala Ace. B&W sims are stored in `Saturation` (0x300–0x303 Monochrome, 0x310 Sepia, 0x500–0x503 Acros; filters R, Ye, G). B&W codes confirmed on X-T5 files; `FilmMode` is then missing |
 | White balance mode | `WhiteBalance` (FujiFilm group, not EXIF's) | category | 0 Auto, 1 Auto White Priority, 2 Auto Ambience Priority, 0x100 Daylight, 0x200 Shade, 0x300–0x302 Fluorescent 1–3, 0x400 Incandescent, 0x600 Underwater, 0xff0 Kelvin. Kelvin: also `ColorTemperature` |
 | WB shift red, blue | `WhiteBalanceFineTune` | steps | `"red blue"`, ×20 (`"80 -100"` is R+4 B−5). Only compared when the WB mode matches: Fuji keeps a separate shift per WB mode |
 | Highlight, shadow | `HighlightTone`, `ShadowTone` | steps of 0.5 | Stored inverted and ×16 (−16 = +1, 24 = −1.5); confirmed on X-T5 files |
@@ -18,7 +18,7 @@ How fujitag decides which recipe a photo was taken with (`internal/photo` decode
 | Color Chrome Effect, FX Blue | `ColorChromeEffect`, `ColorChromeFXBlue` | category | 0 Off, 32 Weak, 64 Strong |
 | Dynamic range | `DynamicRangeSetting`, `DevelopmentDynamicRange` | category | `DynamicRangeSetting` 0 is Auto (the actual DR then changes per shot, so only "Auto" is compared); otherwise `DevelopmentDynamicRange` gives 100, 200, 400. HDR mode (`PictureMode` 0x30) records 800; that counts as an ordinary DR difference, so an HDR shot can be at best a partial match |
 | D-Range Priority | `DRangePriority`, `DRangePriorityFixed` | category | 0 Auto, else Fixed with 1 Weak, 2 Strong; tag missing = Off. Not yet seen in a real file. With D-Range Priority on, highlight and shadow aren't compared |
-| Monochromatic colour | `BWAdjustment`, `BWMagentaGreen` | steps | B&W recipes only; values assumed to be the steps, not yet seen in a real file |
+| Monochromatic colour | `BWAdjustment`, `BWMagentaGreen` | steps | B&W recipes only; 0 confirmed on X-T5 files (Acros and Monochrome; Sepia has no tag), other values assumed to be the steps |
 | ISO, exposure compensation | | ignored | They change per shot |
 
 A setting the recipe doesn't specify is not compared. A recipe that lists alternatives ("FX Blue Weak or Off") accepts any of them.
@@ -40,6 +40,7 @@ A recipe can have several variants, one per sensor generation it was published f
 - Ties between recipes: prefer the recipe whose best variant is for the photo's sensor.
 - A variant that doesn't specify a setting the photo's camera has (an X-Trans III recipe has no FX Blue, grain size or Clarity) can give at most a partial match, never an exact one. Otherwise sparse old recipes would "exactly" match many photos.
 - Sensors are not a filter: an X-Trans IV recipe used unchanged on an X-T5 still matches.
+- **X-Trans V adaptation.** Blue renders deeper on X-Trans V with Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass, so Fuji X Weekly advises using an X-Trans IV recipe on an X-Trans V camera with Color Chrome FX Blue one step lower (Strong → Weak, Weak → Off). For a photo from an X-Trans V camera, an X-Trans IV variant with one of those film simulations is therefore also compared with FX Blue one step lower, and the better of the two counts. Both the published and the adapted settings give an exact match. Not applied when the recipe has its own X-Trans V variant, or when FX Blue is already Off. The variant is then recorded as `X-Trans IV, adapted for X-Trans V`, and the dry-run note says so.
 - The fujitag fields record which variant matched (`Variant: X-Trans IV`); the description shows just the recipe name.
 
 ## Result

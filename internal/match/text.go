@@ -8,6 +8,16 @@ import (
 	"github.com/rbscholtus/fujitag/internal/recipe"
 )
 
+// VariantText names the matched variant, e.g. "X-Trans IV" or "X-Trans IV,
+// adapted for X-Trans V", as written to the fujitag:Variant field.
+func VariantText(c Candidate) string {
+	t := strings.Join(c.Variant.Sensors, ", ")
+	if c.Adapted {
+		t += ", adapted for X-Trans V"
+	}
+	return t
+}
+
 // Description is the line fujitag writes to the photo's description, e.g.
 // "Recipe: Kodak Gold 200 (Classic Chrome)". See docs/requirements.md R8.
 func Description(res Result, sh *photo.Shot) string {
@@ -40,12 +50,19 @@ func Note(res Result, sh *photo.Shot) string {
 	if sh.HDR {
 		notes = append(notes, "HDR (the camera sets DR)")
 	}
+	if len(res.Matches) > 0 && res.Matches[0].Adapted {
+		notes = append(notes, "X-Trans IV recipe adapted for X-Trans V (FX Blue one step lower)")
+	}
 	if len(res.Matches) > 0 && res.Matches[0].Sparse {
 		notes = append(notes, "the recipe doesn't specify every setting this camera has")
 	}
 	if n := res.NearMiss; n != nil {
+		name := n.Recipe.Name
+		if n.Adapted {
+			name += " (" + VariantText(*n) + ")"
+		}
 		diffs := append([]string{"film simulation (recipe " + strings.Join(n.Variant.FilmSimulation, " or ") + ")"}, n.Diffs...)
-		notes = append(notes, fmt.Sprintf("close to %s except: %s", n.Recipe.Name, strings.Join(diffs, ", ")))
+		notes = append(notes, fmt.Sprintf("close to %s except: %s", name, strings.Join(diffs, ", ")))
 	}
 	return strings.Join(notes, "; ")
 }

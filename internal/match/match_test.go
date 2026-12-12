@@ -136,3 +136,51 @@ func TestSettingsTextRoundTrip(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+func TestXTransVAdaptation(t *testing.T) {
+	nps := kodakGold()
+	nps.FilmSimulation = []string{"Classic Negative"}
+	nps.ColorChromeFXBlue = []string{"Strong"}
+	iv := &recipe.Recipe{Name: "NPS", Variants: []*recipe.Variant{{Sensors: []string{"X-Trans IV"}, Settings: nps}}}
+	provia := nps
+	provia.FilmSimulation = []string{"Provia"}
+	ivProvia := &recipe.Recipe{Name: "Provia IV", Variants: []*recipe.Variant{{Sensors: []string{"X-Trans IV"}, Settings: provia}}}
+	withV := &recipe.Recipe{Name: "Has V", Variants: []*recipe.Variant{
+		{Sensors: []string{"X-Trans IV"}, Settings: nps},
+		{Sensors: []string{"X-Trans V"}, Settings: func() recipe.Settings { s := nps; s.ColorChromeFXBlue = []string{"Off"}; return s }()},
+	}}
+
+	shotWith := func(sim, blue, sensor string) *photo.Shot {
+		sh := shot(func(s *recipe.Settings) { s.FilmSimulation = []string{sim}; s.ColorChromeFXBlue = []string{blue} })
+		sh.Sensors = []string{sensor}
+		return sh
+	}
+	tests := []struct {
+		name    string
+		r       *recipe.Recipe
+		shot    *photo.Shot
+		kind    Kind
+		adapted bool
+	}{
+		{"X-T5 with FX Blue one lower: exact, adapted", iv, shotWith("Classic Negative", "Weak", "X-Trans V"), Exact, true},
+		{"X-T5 with the recipe as published: exact", iv, shotWith("Classic Negative", "Strong", "X-Trans V"), Exact, false},
+		{"X-T4 with FX Blue one lower: partial", iv, shotWith("Classic Negative", "Weak", "X-Trans IV"), Partial, false},
+		{"Provia isn't adapted", ivProvia, shotWith("Provia", "Weak", "X-Trans V"), Partial, false},
+		{"recipe with its own X-Trans V variant isn't adapted", withV, shotWith("Classic Negative", "Weak", "X-Trans V"), Partial, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := &Matcher{Recipes: []*recipe.Recipe{tt.r}, Config: Default}
+			res := m.Match(tt.shot)
+			if res.Kind != tt.kind {
+				t.Fatalf("kind = %s, want %s", res.Kind, tt.kind)
+			}
+			if got := res.Matches[0].Adapted; got != tt.adapted {
+				t.Errorf("adapted = %v, want %v", got, tt.adapted)
+			}
+			if tt.adapted && VariantText(res.Matches[0]) != "X-Trans IV, adapted for X-Trans V" {
+				t.Errorf("variant text = %q", VariantText(res.Matches[0]))
+			}
+		})
+	}
+}

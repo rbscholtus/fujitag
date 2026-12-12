@@ -43,6 +43,9 @@ type Candidate struct {
 	Diffs   []string // what differs, e.g. "DR 800 (recipe 400)"
 	Sparse  bool     // the variant doesn't specify settings the photo has
 	Sensor  bool     // the variant is for the photo's sensor
+	// Adapted: an X-Trans IV variant matched with FX Blue one step lower,
+	// as advised for X-Trans V cameras.
+	Adapted bool
 }
 
 // Result is the outcome for one photo.
@@ -127,8 +130,46 @@ func (m *Matcher) best(r *recipe.Recipe, sh *photo.Shot, anySim bool) (Candidate
 		if !found || better(c, best) {
 			best, found = c, true
 		}
+		if av := adaptForXTransV(r, v, sh); av != nil {
+			c := m.compare(sh, av)
+			c.Recipe, c.Variant, c.Adapted = r, v, true
+			if better(c, best) {
+				best = c
+			}
+		}
 	}
 	return best, found
+}
+
+// adaptedSims are the film simulations whose blue renders deeper on X-Trans V,
+// so Fuji X Weekly advises one step less Color Chrome FX Blue when using an
+// X-Trans IV recipe on an X-Trans V camera.
+var adaptedSims = []string{"Classic Chrome", "Classic Negative", "Eterna", "Eterna Bleach Bypass"}
+
+// adaptForXTransV returns the X-Trans V version of an X-Trans IV variant
+// (FX Blue one step lower), or nil when the rule doesn't apply: the photo
+// isn't from an X-Trans V camera, the recipe already has an X-Trans V
+// variant, or the variant doesn't use one of the four film simulations or
+// an FX Blue that can be lowered.
+func adaptForXTransV(r *recipe.Recipe, v *recipe.Variant, sh *photo.Shot) *recipe.Variant {
+	if !slices.Contains(sh.Sensors, "X-Trans V") || !slices.Contains(v.Sensors, "X-Trans IV") ||
+		slices.Contains(r.SensorList(), "X-Trans V") ||
+		!slices.ContainsFunc(v.FilmSimulation, func(s string) bool { return slices.Contains(adaptedSims, s) }) {
+		return nil
+	}
+	lower := map[string]string{"Strong": "Weak", "Weak": "Off"}
+	var blue []string
+	for _, b := range v.ColorChromeFXBlue {
+		if l, ok := lower[b]; ok && !slices.Contains(blue, l) {
+			blue = append(blue, l)
+		}
+	}
+	if len(blue) == 0 {
+		return nil
+	}
+	av := *v
+	av.ColorChromeFXBlue = blue
+	return &av
 }
 
 func better(a, b Candidate) bool {
