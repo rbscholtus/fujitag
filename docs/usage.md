@@ -59,26 +59,38 @@ fujitag parse .cache/fujixweekly/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans
 fujitag parse -lines FILE.html    # the text lines the parser sees
 ```
 
-## fujitag match
+## fujitag tag
 
-Finds the recipe each JPEG/HEIF photo was taken with. For now only as a dry run: it writes a CSV and changes nothing. Folders are searched recursively (hidden folders skipped); RAF files are never tagged, as the camera's look isn't applied to them.
+Finds the recipe each JPEG/HEIF photo was taken with and records it in the photo's metadata (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. RAF files are never written to, nor are sidecars that apply to them (`DSCF1234.xmp`): from those, fujitag only removes what it or the old script wrote. ExifTool runs once to read and once to write. Files that already have the right values are left alone, so re-running is quick and safe. `fujitag match` is the same command.
+
+Try it with `-dry-run` first: it changes nothing and writes a CSV of what it found and what it would change.
 
 ```sh
-fujitag match -dry-run -out matches.csv ~/Pictures/2026-12-12
-fujitag match -dry-run -from-json photos.json    # tags already saved with exiftool -j -n -G1
+fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12
+fujitag tag ~/Pictures/2026-12-12                          # description, in the files
+fujitag tag -field description,keywords ~/Pictures/2026-12-12
+fujitag tag -write sidecar ~/Pictures/2026-12-12           # DSCF1234.JPG.xmp instead
+fujitag tag -dry-run -from-json photos.json                # tags saved with exiftool -j -n -G1
 ```
 
 | Flag | Default | |
 |---|---|---|
-| `-dry-run` | | required until phase C: report only |
+| `-dry-run` | | change nothing; write the CSV (to standard output unless `-out` is given) |
+| `-out` | | CSV file (`-` for standard output); also works without `-dry-run` |
+| `-write` | `embedded` | `embedded` (in the JPEG/HEIF) or `sidecar` (`DSCF1234.JPG.xmp`) |
+| `-field` | `description` | comma-separated: `description`, `title`, `keywords` |
+| `-description-settings` | off | add a `Settings:` line with the abbreviated settings to the description |
+| `-no-fujitag-fields` | off | don't write the `fujitag:` XMP fields |
+| `-no-cleanup` | off | don't remove fujitag's information from other fields and places |
+| `-force` | off | with `-field title`: overwrite a title fujitag didn't write |
+| `-backup` | off | keep ExifTool's `_original` copies |
 | `-recipes` | `recipes.json` | made by `fujitag scrape` |
-| `-out` | `-` (standard output) | CSV file |
 | `-exiftool` | `exiftool` | ExifTool command |
-| `-from-json` | | read ExifTool JSON instead of running ExifTool |
+| `-from-json` | | with `-dry-run`: read ExifTool JSON instead of running ExifTool |
 | `-threshold` | `2` | highest score that still counts as a partial match |
 | `-gap` | `1` | how far the next best recipe must be behind for a partial match |
 
-The CSV has one row per photo: `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant` (its sensors), `score`, `description` (the line phase C will write), `note` and `settings`. The note says when a photo was taken in HDR mode, when the recipe doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. A summary (`19 exact, 2 partial, 24 without recipe`) goes to standard error.
+The CSV has one row per photo: `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `description` (fujitag's description lines, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed). A summary goes to standard error.
 
 ## fujitag version
 

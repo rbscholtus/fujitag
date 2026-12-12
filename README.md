@@ -6,7 +6,7 @@ Fujifilm cameras record every recipe setting (film simulation, grain, Color Chro
 
 - `Recipe: Kodak Gold 200 (Classic Chrome)`: an exact match
 - `Recipe: ≈ Kodak Gold 200 (Classic Chrome)`: close, with one or two settings changed (for example white balance switched for the scene), plus what differs
-- `Film Simulation: Velvia`: no recipe matches, so just the film simulation
+- `Film Sim: Velvia`: no recipe matches, so just the film simulation
 
 It writes into JPEG and HEIF (`.HIF`) files by default, where Apple Photos, Finder, Lightroom and FastRawViewer show it, or into sidecars if you prefer. The description is the default field; the title or keywords are options. Your own descriptions, titles and keywords are kept. RAF files never get a recipe: the camera applies the film simulation only to the JPEG/HEIF, so fujitag doesn't write to RAF files or to sidecars that apply to them. The exact match data and the full settings also go into fields of fujitag's own, which you can switch off.
 
@@ -24,8 +24,8 @@ Pre-release.
 | Phase | | Status |
 |---|---|---|
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
-| B | Settings decoder, matcher, dry-run CSV | done; tuning on more shots |
-| C | Writing the description, keywords and fujitag fields | next |
+| B | Settings decoder, matcher, dry-run CSV | done |
+| C | Writing the description, keywords and fujitag fields | in progress: built, to be checked in the apps |
 | D | Apple Photos library updates through `osxphotos` | later |
 
 ## Quick start
@@ -35,7 +35,8 @@ brew install exiftool
 xattr -d com.apple.quarantine fujitag     # once, after downloading a release
 fujitag scrape --limit 3                  # try a few articles
 fujitag scrape                            # build recipes.json + scrape-report.md
-fujitag match -dry-run -out matches.csv ~/Pictures/2026-12-12   # which recipe each photo used
+fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would write; changes nothing
+fujitag tag ~/Pictures/2026-12-12                                 # write it
 ```
 
 ## Existing tools

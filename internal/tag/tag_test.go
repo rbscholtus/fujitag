@@ -1,0 +1,221 @@
+package tag
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestMergeLines(t *testing.T) {
+	ours := []string{"Recipe: Kodak Gold 200 (Classic Chrome)"}
+	tests := []struct {
+		name, text string
+		ours       []string
+		want       string
+	}{
+		{"empty", "", ours, "Recipe: Kodak Gold 200 (Classic Chrome)"},
+		{"user text kept, ours appended", "Sunset at the harbour", ours, "Sunset at the harbour\nRecipe: Kodak Gold 200 (Classic Chrome)"},
+		{"replaced in place", "Before\nRecipe: Old (Velvia)\nAfter", ours, "Before\nRecipe: Kodak Gold 200 (Classic Chrome)\nAfter"},
+		{"old prefix and settings line replaced", "Film Simulation: Velvia\nSettings: Velvia · DR400\nMine", ours, "Recipe: Kodak Gold 200 (Classic Chrome)\nMine"},
+		{"removed", "Mine\nFilm Sim: Velvia", nil, "Mine"},
+		{"only ours removed leaves nothing", "Film Sim: Velvia", nil, ""},
+		{"windows line ends", "Mine\r\nRecipe: X (Velvia)", nil, "Mine"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := MergeLines(tt.text, tt.ours); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsOwnTitle(t *testing.T) {
+	fields := map[string]string{"FilmSimulation": "Classic Chrome", "Recipe": "Kodak Gold 200", "Match": "partial"}
+	tests := []struct {
+		title   string
+		fujitag map[string]string
+		want    bool
+	}{
+		{"≈ Kodak Gold 200 (Classic Chrome)", fields, true},
+		{"Kodak Gold 200 (Classic Chrome)", fields, false}, // not what we wrote last time
+		{"Harbour at dusk", nil, false},
+		{"Velvia", nil, true},
+		{"Kodak Gold 200 (Classic Chrome)", nil, true},
+		{"≈ Kodak Gold 200 (Classic Chrome)", nil, true},
+		{"Kodak Gold 200 · Classic Chrome", nil, true}, // old script
+		{"Lunch (with Anna)", nil, false},
+	}
+	for _, tt := range tests {
+		if got := IsOwnTitle(tt.title, tt.fujitag); got != tt.want {
+			t.Errorf("IsOwnTitle(%q, %v) = %v, want %v", tt.title, tt.fujitag, got, tt.want)
+		}
+	}
+}
+
+func output() *Output {
+	return &Output{
+		DescLines:    []string{"Recipe: Kodak Gold 200 (Classic Chrome)"},
+		Title:        "Kodak Gold 200 (Classic Chrome)",
+		Keywords:     []string{"Film Sim: Classic Chrome", "Recipe: Kodak Gold 200"},
+		Hierarchical: []string{"Film Sim|Classic Chrome", "Recipe|Kodak Gold 200"},
+		Fujitag:      map[string]string{"FilmSimulation": "Classic Chrome", "Recipe": "Kodak Gold 200", "Match": "exact", "Score": "0"},
+	}
+}
+
+func tagsOf(changes []Change) []string {
+	out := make([]string, 0, len(changes))
+	for _, c := range changes {
+		out = append(out, c.Tag)
+	}
+	return out
+}
+
+func valueOf(changes []Change, tag string) []string {
+	for _, c := range changes {
+		if c.Tag == tag {
+			return c.Values
+		}
+	}
+	return nil
+}
+
+func TestPlan(t *testing.T) {
+	desc := Options{Fields: []string{FieldDescription}, Fujitag: true, Cleanup: true}
+
+	t.Run("description written to XMP and IPTC, user caption kept", func(t *testing.T) {
+		ch, _ := Plan(JPEG, Fields{Caption: "My caption"}, output(), desc)
+		want := "My caption\nRecipe: Kodak Gold 200 (Classic Chrome)"
+		if got := valueOf(ch, "XMP-dc:Description"); !slices.Equal(got, []string{want}) {
+			t.Errorf("XMP description = %q", got)
+		}
+		if got := valueOf(ch, "IPTC:Caption-Abstract"); !slices.Equal(got, []string{want}) {
+			t.Errorf("IPTC caption = %q", got)
+		}
+		if !slices.Contains(tagsOf(ch), "XMP-fujitag:Recipe") || !slices.Contains(tagsOf(ch), "XMP-xmp:MetadataDate") {
+			t.Errorf("tags = %v", tagsOf(ch))
+		}
+	})
+
+	t.Run("HEIF has no IPTC", func(t *testing.T) {
+		ch, _ := Plan(HEIF, Fields{}, output(), desc)
+		for _, tg := range tagsOf(ch) {
+			if strings.HasPrefix(tg, "IPTC:") {
+				t.Errorf("IPTC tag for HEIF: %s", tg)
+			}
+		}
+	})
+
+	t.Run("already up to date: nothing", func(t *testing.T) {
+		o := output()
+		cur := Fields{Description: o.DescLines[0], Caption: o.DescLines[0], Fujitag: map[string]string{}}
+		for _, k := range FujitagFields {
+			cur.Fujitag[k] = o.Fujitag[k]
+		}
+		if ch, _ := Plan(JPEG, cur, o, desc); len(ch) != 0 {
+			t.Errorf("changes = %v", tagsOf(ch))
+		}
+	})
+
+	t.Run("title the user wrote is kept", func(t *testing.T) {
+		opt := Options{Fields: []string{FieldTitle}}
+		ch, notes := Plan(HEIF, Fields{Title: "Harbour at dusk"}, output(), opt)
+		if slices.Contains(tagsOf(ch), "XMP-dc:Title") || len(notes) != 1 {
+			t.Errorf("changes %v, notes %v", tagsOf(ch), notes)
+		}
+		opt.Force = true
+		ch, _ = Plan(HEIF, Fields{Title: "Harbour at dusk"}, output(), opt)
+		if !slices.Equal(valueOf(ch, "XMP-dc:Title"), []string{"Kodak Gold 200 (Classic Chrome)"}) {
+			t.Errorf("forced title not written: %v", ch)
+		}
+	})
+
+	t.Run("switching fields removes our old title, keeps a user's", func(t *testing.T) {
+		ch, _ := Plan(HEIF, Fields{Title: "Velvia"}, output(), desc)
+		if c := find(ch, "XMP-dc:Title"); c == nil || len(c.Values) != 0 {
+			t.Errorf("our old title not removed: %v", ch)
+		}
+		ch, _ = Plan(HEIF, Fields{Title: "Harbour at dusk"}, output(), desc)
+		if find(ch, "XMP-dc:Title") != nil {
+			t.Error("user title touched")
+		}
+	})
+
+	t.Run("keywords: ours replaced, the user's kept", func(t *testing.T) {
+		opt := Options{Fields: []string{FieldKeywords}}
+		cur := Fields{Subject: []string{"harbour", "Film Simulation: Velvia"}, Keywords: []string{"harbour"}}
+		ch, _ := Plan(JPEG, cur, output(), opt)
+		want := []string{"harbour", "Film Sim: Classic Chrome", "Recipe: Kodak Gold 200"}
+		if got := valueOf(ch, "XMP-dc:Subject"); !slices.Equal(got, want) {
+			t.Errorf("subject = %v", got)
+		}
+		if got := valueOf(ch, "IPTC:Keywords"); !slices.Equal(got, want) {
+			t.Errorf("keywords = %v", got)
+		}
+	})
+
+	t.Run("cleanup of a place not written to", func(t *testing.T) {
+		cur := Fields{
+			Description: "Mine\nRecipe: X (Velvia)", Title: "Velvia", Subject: []string{"a", "Recipe: X"},
+			Fujitag: map[string]string{"Recipe": "X"},
+		}
+		ch, _ := Plan(Sidecar, cur, nil, desc)
+		if !slices.Equal(valueOf(ch, "XMP-dc:Description"), []string{"Mine"}) ||
+			find(ch, "XMP-dc:Title") == nil || !slices.Equal(valueOf(ch, "XMP-dc:Subject"), []string{"a"}) ||
+			find(ch, "XMP-fujitag:all") == nil {
+			t.Errorf("changes = %+v", ch)
+		}
+	})
+
+	t.Run("no cleanup: only chosen fields", func(t *testing.T) {
+		opt := Options{Fields: []string{FieldDescription}}
+		ch, _ := Plan(HEIF, Fields{Title: "Velvia", Subject: []string{"Recipe: X"}}, output(), opt)
+		if find(ch, "XMP-dc:Title") != nil || find(ch, "XMP-dc:Subject") != nil {
+			t.Errorf("changes = %v", tagsOf(ch))
+		}
+	})
+}
+
+func find(changes []Change, tag string) *Change {
+	for i := range changes {
+		if changes[i].Tag == tag {
+			return &changes[i]
+		}
+	}
+	return nil
+}
+
+func TestSafe(t *testing.T) {
+	recipe := []Change{{Tag: "XMP-dc:Description", Values: []string{"Mine\nRecipe: X (Velvia)"}}}
+	clean := []Change{{Tag: "XMP-dc:Description", Values: []string{"Mine"}}, {Tag: "XMP-fujitag:all"}, {Tag: "XMP-xmp:MetadataDate", Values: []string{"now"}}}
+	tests := []struct {
+		t  Target
+		ok bool
+	}{
+		{Target{Path: "DSCF1234.RAF", Changes: clean}, false},
+		{Target{Path: "DSCF1234.xmp", Changes: recipe}, false},
+		{Target{Path: "DSCF1234.xmp", Changes: []Change{{Tag: "XMP-fujitag:Recipe", Values: []string{"X"}}}}, false},
+		{Target{Path: "DSCF1234.xmp", Changes: clean}, true},
+		{Target{Path: "DSCF1234.JPG.xmp", Changes: recipe}, true},
+		{Target{Path: "DSCF1234.JPG", Changes: recipe}, true},
+	}
+	for _, tt := range tests {
+		if err := Safe(tt.t); (err == nil) != tt.ok {
+			t.Errorf("Safe(%s) = %v, want ok %v", tt.t.Path, err, tt.ok)
+		}
+	}
+}
+
+func TestArgsEscape(t *testing.T) {
+	tg := Target{Path: "a.jpg", Kind: JPEG, Changes: []Change{
+		{Tag: "XMP-dc:Description", Values: []string{"a\\b\nRecipe: X"}},
+		{Tag: "XMP-dc:Subject", Values: []string{"k1", "k2"}, List: true},
+		{Tag: "XMP-fujitag:all"},
+	}}
+	got := strings.Join(tg.Args(false), "|")
+	want := `-ec|-P|-charset|filename=utf8|-overwrite_original|-IPTC:CodedCharacterSet=UTF8|` +
+		`-XMP-dc:Description=a\\b\nRecipe: X|-XMP-dc:Subject=|-XMP-dc:Subject=k1|-XMP-dc:Subject=k2|-XMP-fujitag:all=|a.jpg|-execute`
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

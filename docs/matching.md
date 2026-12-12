@@ -47,7 +47,7 @@ A recipe can have several variants, one per sensor generation it was published f
 
 - **Exact**: the film simulation matches and the score is 0.
 - **Partial (≈)**: the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The description line says what differs, e.g. `Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: WB Auto (recipe Daylight +4R/−5B)`.
-- **No match**: tie, or too far off. The description line is just `Film Simulation: Velvia`; the fujitag `Settings` field still records the settings.
+- **No match**: tie, or too far off. The description line is just `Film Sim: Velvia`; the fujitag `Settings` field still records the settings.
 - Several exact matches (recipes with identical settings): all names, `Recipe: A / B (Classic Chrome)`.
 
 So "recipe loaded, white balance switched for the scene, everything else identical" is still a partial match. The threshold and gap can be changed with `-threshold` and `-gap`, to tune them on real shots.

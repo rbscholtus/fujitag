@@ -7,17 +7,24 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
 // ReadExifTool runs ExifTool on the files and returns one JSON object per
-// file. File names are passed on stdin, so any number of files works.
-func ReadExifTool(ctx context.Context, exiftool string, files []string) ([]map[string]any, error) {
+// file, with the Tags this package decodes plus extra (group-qualified) tags.
+// configPath, if set, is passed with -config (fujitag's XMP namespace). File
+// names are passed on stdin, so any number of files works.
+func ReadExifTool(ctx context.Context, exiftool, configPath string, extra, files []string) ([]map[string]any, error) {
 	if len(files) == 0 {
 		return nil, nil
 	}
-	args := []string{"-j", "-n", "-G1", "-fast", "-charset", "filename=utf8"}
-	for _, t := range Tags {
+	var args []string
+	if configPath != "" {
+		args = append(args, "-config", configPath)
+	}
+	args = append(args, "-j", "-n", "-G1", "-fast", "-charset", "filename=utf8")
+	for _, t := range append(slices.Clone(Tags), extra...) {
 		args = append(args, "-"+t)
 	}
 	args = append(args, "-@", "-")

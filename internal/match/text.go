@@ -37,9 +37,9 @@ func Description(res Result, sh *photo.Shot) string {
 		}
 		return line
 	case None:
-		return "Film Simulation: " + sim
+		return "Film Sim: " + sim
 	default:
-		return "Film Simulation: " + sim
+		return "Film Sim: " + sim
 	}
 }
 
@@ -65,6 +65,82 @@ func Note(res Result, sh *photo.Shot) string {
 		notes = append(notes, fmt.Sprintf("close to %s except: %s", name, strings.Join(diffs, ", ")))
 	}
 	return strings.Join(notes, "; ")
+}
+
+// SettingsStyle chooses how settings are written: in full, the way Fuji X
+// Weekly articles write them, or abbreviated for a short line.
+type SettingsStyle int
+
+// Settings styles.
+const (
+	// FullSettings: "Film Simulation: Classic Chrome; Dynamic Range: DR400;
+	// ...", which recipe.ParseLines reads back.
+	FullSettings SettingsStyle = iota
+	// ShortSettings: "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 ...".
+	ShortSettings
+)
+
+// FormatSettings writes settings in the given style.
+func FormatSettings(s *recipe.Settings, style SettingsStyle) string {
+	if style == ShortSettings {
+		return ShortSettingsText(s)
+	}
+	return SettingsText(s)
+}
+
+// ShortSettingsText is a compact one-line form of the settings, e.g.
+// "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 ·
+// Clarity -2 · Grain Strong Small · CCE Weak · FX Blue Off · WB Daylight +4R -5B".
+func ShortSettingsText(s *recipe.Settings) string {
+	parts := []string{first(s.FilmSimulation)}
+	if len(s.DRangePriority) > 0 && s.DRangePriority[0] != "Off" {
+		parts = append(parts, "DRP "+s.DRangePriority[0])
+	} else if len(s.DynamicRange) > 0 {
+		dr := drText(s.DynamicRange[0])
+		if dr == "Auto" {
+			dr = "DR Auto"
+		}
+		parts = append(parts, dr)
+	}
+	var tone []string
+	if len(s.Highlight) > 0 {
+		tone = append(tone, "H "+signedF(s.Highlight[0]))
+	}
+	if len(s.Shadow) > 0 {
+		tone = append(tone, "S "+signedF(s.Shadow[0]))
+	}
+	if len(tone) > 0 {
+		parts = append(parts, strings.Join(tone, " "))
+	}
+	ints := []struct {
+		label string
+		v     []int
+	}{
+		{"Color", s.Color}, {"Sharp", s.Sharpness}, {"NR", s.NoiseReduction}, {"Clarity", s.Clarity},
+		{"WC", s.MonoWarmCool}, {"MG", s.MonoMagentaGreen},
+	}
+	for _, i := range ints {
+		if len(i.v) > 0 {
+			parts = append(parts, i.label+" "+signed(i.v[0]))
+		}
+	}
+	if len(s.GrainRoughness) > 0 {
+		g := "Grain " + s.GrainRoughness[0]
+		if len(s.GrainSize) > 0 {
+			g += " " + s.GrainSize[0]
+		}
+		parts = append(parts, g)
+	}
+	if len(s.ColorChromeEffect) > 0 {
+		parts = append(parts, "CCE "+s.ColorChromeEffect[0])
+	}
+	if len(s.ColorChromeFXBlue) > 0 {
+		parts = append(parts, "FX Blue "+s.ColorChromeFXBlue[0])
+	}
+	if len(s.WhiteBalance) > 0 {
+		parts = append(parts, "WB "+wbText(*s))
+	}
+	return strings.Join(parts, " · ")
 }
 
 // SettingsText is the photo's settings in the form Fuji X Weekly articles use,

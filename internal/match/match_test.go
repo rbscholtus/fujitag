@@ -67,13 +67,13 @@ func TestMatch(t *testing.T) {
 		{"WB mode and one more is too far", recipes(), shot(func(s *recipe.Settings) {
 			s.WhiteBalance = []string{"Auto"}
 			s.Color = []int{2}
-		}), None, "Film Simulation: Classic Chrome", ""},
+		}), None, "Film Sim: Classic Chrome", ""},
 		{"not clearly ahead", recipes(near), shot(func(s *recipe.Settings) { s.Color = []int{4} }), None, "", ""},
 		{"HDR DR800 is one point", recipes(), shot(func(s *recipe.Settings) { s.DynamicRange = []string{"800"} }), Partial,
 			"Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: DR800 (recipe DR400)", ""},
 		{"sparse variant is at most partial", []*recipe.Recipe{old}, shot(nil), Partial, "", "doesn't specify"},
 		{"film simulation must match", recipes(), shot(func(s *recipe.Settings) { s.FilmSimulation = []string{"Velvia"} }), None,
-			"Film Simulation: Velvia", "close to Kodak Gold 200 except: film simulation (recipe Classic Chrome)"},
+			"Film Sim: Velvia", "close to Kodak Gold 200 except: film simulation (recipe Classic Chrome)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -182,5 +182,14 @@ func TestXTransVAdaptation(t *testing.T) {
 				t.Errorf("variant text = %q", VariantText(res.Matches[0]))
 			}
 		})
+	}
+}
+
+func TestShortSettingsText(t *testing.T) {
+	s := kodakGold()
+	want := "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 · Clarity -2 · " +
+		"Grain Strong Small · CCE Weak · FX Blue Off · WB Daylight +4R -5B"
+	if got := FormatSettings(&s, ShortSettings); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
