@@ -93,15 +93,19 @@ func Apply(ctx context.Context, exiftool, configPath string, targets []Target, b
 	return msg, nil
 }
 
-// Safe refuses what fujitag must never do: write to a RAF file, or put a
-// recipe into a sidecar that applies to a RAF (DSCF1234.xmp, as opposed to
-// DSCF1234.JPG.xmp). Such sidecars may only have fujitag's parts removed.
+// Safe refuses what fujitag must never do: write to a RAF file, or write a
+// recipe into a sidecar that applies to a RAF (DSCF1234.xmp) when there is no
+// RAF next to it. Such a sidecar is only created for a RAF; otherwise it may
+// only have fujitag's parts removed.
 func Safe(t Target) error {
 	ext := filepath.Ext(t.Path)
 	if strings.EqualFold(ext, ".raf") {
 		return errors.New("refusing to write to a RAF file: " + t.Path)
 	}
 	if !strings.EqualFold(ext, ".xmp") || IsPhotoExt(filepath.Ext(strings.TrimSuffix(t.Path, ext))) {
+		return nil
+	}
+	if RAFFor(strings.TrimSuffix(t.Path, ext)) != "" {
 		return nil
 	}
 	for _, c := range t.Changes {
@@ -113,11 +117,21 @@ func Safe(t Target) error {
 				slices.ContainsFunc(strings.Split(v, "\n"), IsOwnLine) ||
 				(strings.HasSuffix(c.Tag, ":Title") && v != "")
 			if bad {
-				return fmt.Errorf("refusing to write a recipe to %s, a sidecar that also applies to the RAF", t.Path)
+				return fmt.Errorf("refusing to write a recipe to %s: there is no RAF it belongs to", t.Path)
 			}
 		}
 	}
 	return nil
+}
+
+// RAFFor returns the RAF file next to base (a path without extension), or "".
+func RAFFor(base string) string {
+	for _, ext := range []string{".RAF", ".raf"} {
+		if fi, err := os.Stat(base + ext); err == nil && fi.Mode().IsRegular() {
+			return base + ext
+		}
+	}
+	return ""
 }
 
 // IsPhotoExt reports whether an extension is a JPEG or HEIF one: the only

@@ -13,19 +13,20 @@ const (
 	// SettingsFieldStyle is for fujitag:Settings. The full form is what
 	// Fuji X Weekly articles use, and fujitag can parse it back.
 	SettingsFieldStyle = match.FullSettings
-	// DescriptionSettingsStyle is for the optional "Settings:" line in the
-	// description (-description-settings).
+	// DescriptionSettingsStyle is for the "Settings:" line in the description.
 	DescriptionSettingsStyle = match.ShortSettings
 )
 
-// NewOutput is what fujitag records for a photo and its match result.
-func NewOutput(res match.Result, sh *photo.Shot, version string, descSettings bool) *Output {
+// NewOutput is what fujitag records for a photo and its match result: the
+// recipe (or film simulation) as title, the settings as description, plus
+// what differs for a partial match, and both as keywords.
+func NewOutput(res match.Result, sh *photo.Shot, version string) *Output {
 	sim := ""
 	if len(sh.FilmSimulation) > 0 {
 		sim = sh.FilmSimulation[0]
 	}
 	out := &Output{
-		DescLines:    []string{match.Description(res, sh)},
+		DescLines:    []string{"Settings: " + match.FormatSettings(&sh.Settings, DescriptionSettingsStyle)},
 		Keywords:     []string{"Film Sim: " + sim},
 		Hierarchical: []string{"Film Sim|" + sim},
 		Fujitag: map[string]string{
@@ -35,8 +36,8 @@ func NewOutput(res match.Result, sh *photo.Shot, version string, descSettings bo
 			"Version":        version,
 		},
 	}
-	if descSettings {
-		out.DescLines = append(out.DescLines, "Settings: "+match.FormatSettings(&sh.Settings, DescriptionSettingsStyle))
+	if res.Kind == match.Partial && len(res.Matches[0].Diffs) > 0 {
+		out.DescLines = append(out.DescLines, "Differs: "+strings.Join(res.Matches[0].Diffs, ", "))
 	}
 	names := make([]string, 0, len(res.Matches))
 	var urls []string

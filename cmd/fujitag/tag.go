@@ -25,7 +25,6 @@ import (
 type tagFlags struct {
 	recipes, out, exiftool, fromJSON, write, fields string
 	dryRun, noCleanup, noFujitag, force, backup     bool
-	descSettings                                    bool
 	cfg                                             match.Config
 }
 
@@ -36,9 +35,8 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	fset.StringVar(&f.recipes, "recipes", "recipes.json", "recipes file made by \"fujitag scrape\"")
 	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; write a CSV of the matches and the changes that would be made")
 	fset.StringVar(&f.out, "out", "", "CSV file to write (- for standard output; default - with -dry-run, none otherwise)")
-	fset.StringVar(&f.write, "write", "embedded", "where to record the recipe: embedded (in the JPEG/HEIF) or sidecar (DSCF1234.JPG.xmp)")
-	fset.StringVar(&f.fields, "field", tag.FieldDescription, "fields to write, comma-separated: description, title, keywords")
-	fset.BoolVar(&f.descSettings, "description-settings", false, "add a line with the photo's settings to the description")
+	fset.StringVar(&f.write, "write", writeBoth, "where to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in sidecars)")
+	fset.StringVar(&f.fields, "field", "title,description,keywords", "fields to write, comma-separated: title, description, keywords")
 	fset.BoolVar(&f.noFujitag, "no-fujitag-fields", false, "don't write the fujitag: XMP fields")
 	fset.BoolVar(&f.noCleanup, "no-cleanup", false, "don't remove fujitag's information from fields and places not written to")
 	fset.BoolVar(&f.force, "force", false, "overwrite a title fujitag didn't write (with -field title)")
@@ -83,7 +81,7 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return err
 	}
 	m := &match.Matcher{Recipes: recipes, Config: f.cfg}
-	rows, targets, counts := plan(m, objs, opt, f.write == "sidecar", f.descSettings, stderr)
+	rows, targets, counts := plan(m, objs, opt, f.write, stderr)
 
 	if f.out != "" {
 		if err := writeCSV(f.out, stdout, rows); err != nil {
@@ -117,8 +115,8 @@ func (f *tagFlags) options() (tag.Options, error) {
 			return opt, fmt.Errorf("tag: unknown -field %q (description, title, keywords)", fl)
 		}
 	}
-	if f.write != "embedded" && f.write != "sidecar" {
-		return opt, fmt.Errorf("tag: -write must be embedded or sidecar, not %q", f.write)
+	if f.write != writeBoth && f.write != writeJPEG && f.write != writeSidecar {
+		return opt, fmt.Errorf("tag: -write must be both, jpeg or sidecar, not %q", f.write)
 	}
 	return opt, nil
 }
@@ -138,18 +136,70 @@ func (f *tagFlags) read(ctx context.Context, cfgPath string, args []string) ([]m
 		return nil, err
 	}
 	all := slices.Clone(files)
+	seen := map[string]bool{}
 	for _, p := range files {
-		all = append(all, existingSidecars(p)...)
+		for _, sc := range existingSidecars(p) {
+			if !seen[sc] {
+				seen[sc] = true
+				all = append(all, sc)
+			}
+		}
 	}
 	return photo.ReadExifTool(ctx, f.exiftool, cfgPath, tag.ReadTags, all)
 }
 
+// Write modes.
+const (
+	writeBoth    = "both"    // JPEG/HEIF embedded, plus DSCF1234.xmp when there is a RAF
+	writeJPEG    = "jpeg"    // JPEG/HEIF embedded only
+	writeSidecar = "sidecar" // DSCF1234.JPG.xmp for the JPEG/HEIF, DSCF1234.xmp for the RAF
+)
+
 type row struct {
-	file, camera, sim, result, recipe, variant, score, description, note, settings, changes string
+	file, camera, sim, result, recipe, variant, score, title, description, note, settings, changes string
 }
 
-// plan matches every photo and works out the changes for it and its sidecars.
-func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, sidecar, descSettings bool, stderr io.Writer) ([]row, []tag.Target, map[match.Kind]int) {
+// shot is one photo: a JPEG/HEIF, a RAF, or both (the same shot).
+type shot struct {
+	photo, raf string // paths; either may be empty
+}
+
+// shots groups files by name, so a RAW+JPEG pair is one shot.
+func shots(objs []map[string]any) []shot {
+	var order []string
+	byBase := map[string]*shot{}
+	for _, o := range objs {
+		p := fileName(o)
+		ext := filepath.Ext(p)
+		isRAF := strings.EqualFold(ext, ".raf")
+		if !isRAF && !isPhoto(p) {
+			continue
+		}
+		base := strings.TrimSuffix(p, ext)
+		s, ok := byBase[base]
+		if !ok {
+			s = &shot{}
+			byBase[base] = s
+			order = append(order, base)
+		}
+		if isRAF {
+			s.raf = p
+		} else if s.photo == "" {
+			s.photo = p
+		}
+	}
+	out := make([]shot, 0, len(order))
+	for _, b := range order {
+		out = append(out, *byBase[b])
+	}
+	return out
+}
+
+// plan matches every shot and works out the changes for its files: the
+// JPEG/HEIF, its own sidecar (DSCF1234.JPG.xmp) and the RAF's sidecar
+// (DSCF1234.xmp). The RAF itself is never written. A pair is matched on the
+// JPEG/HEIF; a RAF on its own on the RAF.
+func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string, stderr io.Writer) ([]row, []tag.Target, map[match.Kind]int) {
 	byPath := map[string]map[string]any{}
 	for _, o := range objs {
 		byPath[fileName(o)] = o
@@ -157,31 +207,28 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, sidecar, des
 	var rows []row
 	var targets []tag.Target
 	counts := map[match.Kind]int{}
-	for _, o := range objs {
-		path := fileName(o)
-		if !isPhoto(path) {
-			continue
+	for _, s := range shots(objs) {
+		src := s.photo
+		if src == "" {
+			src = s.raf
 		}
-		sh, err := photo.Decode(o)
+		sh, err := photo.Decode(byPath[src])
 		if err != nil {
 			fmt.Fprintln(stderr, "skipped:", err)
 			continue
 		}
 		res := m.Match(sh)
 		counts[res.Kind]++
-		out := tag.NewOutput(res, sh, version, descSettings)
+		out := tag.NewOutput(res, sh, version)
 
-		kind := tag.JPEG
-		if !strings.EqualFold(filepath.Ext(path), ".jpg") && !strings.EqualFold(filepath.Ext(path), ".jpeg") {
-			kind = tag.HEIF
-		}
 		var ts []tag.Target
 		add := func(p string, k tag.Kind, want *tag.Output) {
-			if want == nil && !opt.Cleanup {
+			obj, exists := byPath[p]
+			if want == nil && (!opt.Cleanup || !exists) {
 				return
 			}
 			fields := tag.Fields{Fujitag: map[string]string{}}
-			if obj, ok := byPath[p]; ok {
+			if exists {
 				fields = tag.ReadFields(obj)
 			}
 			changes, notes := tag.Plan(k, fields, want, opt)
@@ -192,24 +239,32 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, sidecar, des
 				ts = append(ts, tag.Target{Path: p, Kind: k, Changes: changes})
 			}
 		}
-		own := sidecarFor(path, byPath)
-		if sidecar {
-			add(path, kind, nil)
-			add(own, tag.Sidecar, out)
-		} else {
-			add(path, kind, out)
-			if _, ok := byPath[own]; ok {
-				add(own, tag.Sidecar, nil)
+		pick := func(write bool) *tag.Output {
+			if write {
+				return out
 			}
+			return nil
 		}
-		for _, s := range rawSidecars(path, byPath) {
-			add(s, tag.Sidecar, nil)
+		if s.photo != "" {
+			kind := tag.JPEG
+			if e := strings.ToLower(filepath.Ext(s.photo)); e != ".jpg" && e != ".jpeg" {
+				kind = tag.HEIF
+			}
+			add(s.photo, kind, pick(mode != writeSidecar))
+			add(sidecarFor(s.photo, byPath), tag.Sidecar, pick(mode == writeSidecar))
+		}
+		rawWrite := s.raf != "" && mode != writeJPEG
+		for _, rs := range rawSidecars(strings.TrimSuffix(src, filepath.Ext(src)), rawWrite, byPath) {
+			add(rs, tag.Sidecar, pick(rawWrite))
 		}
 		targets = append(targets, ts...)
 
-		r := row{file: path, camera: sh.Model, sim: first(sh.FilmSimulation), result: string(res.Kind),
-			description: strings.Join(out.DescLines, " / "), note: match.Note(res, sh),
+		r := row{file: src, camera: sh.Model, sim: first(sh.FilmSimulation), result: string(res.Kind),
+			title: out.Title, description: strings.Join(out.DescLines, " / "), note: match.Note(res, sh),
 			settings: match.SettingsText(&sh.Settings), changes: changesText(ts)}
+		if s.photo != "" && s.raf != "" {
+			r.file += " + " + filepath.Ext(s.raf)
+		}
 		if len(res.Matches) > 0 {
 			c := res.Matches[0]
 			r.recipe, r.variant = out.Fujitag["Recipe"], match.VariantText(c)
@@ -262,9 +317,9 @@ func writeCSV(path string, stdout io.Writer, rows []row) (err error) {
 		w = f
 	}
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"file", "camera", "film_simulation", "result", "recipe", "variant", "score", "description", "note", "settings", "changes"})
+	_ = cw.Write([]string{"file", "camera", "film_simulation", "result", "recipe", "variant", "score", "title", "description", "note", "settings", "changes"})
 	for _, r := range rows {
-		_ = cw.Write([]string{r.file, r.camera, r.sim, r.result, r.recipe, r.variant, r.score, r.description, r.note, r.settings, r.changes})
+		_ = cw.Write([]string{r.file, r.camera, r.sim, r.result, r.recipe, r.variant, r.score, r.title, r.description, r.note, r.settings, r.changes})
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {
@@ -284,15 +339,17 @@ func sidecarFor(path string, known map[string]map[string]any) string {
 	return path + ".xmp"
 }
 
-// rawSidecars are existing sidecars that also apply to the RAF
-// (DSCF1234.xmp): only ever cleaned.
-func rawSidecars(path string, known map[string]map[string]any) []string {
-	base := strings.TrimSuffix(path, filepath.Ext(path))
+// rawSidecars are the RAF's sidecars, DSCF1234.xmp: the existing ones in
+// either case, or, when create is set, the name to create.
+func rawSidecars(base string, create bool, known map[string]map[string]any) []string {
 	var out []string
 	for _, ext := range []string{".xmp", ".XMP"} {
 		if _, ok := known[base+ext]; ok {
 			out = append(out, base+ext)
 		}
+	}
+	if len(out) == 0 && create {
+		out = append(out, base+".xmp")
 	}
 	return out
 }
@@ -325,9 +382,9 @@ func loadRecipes(path string) ([]*recipe.Recipe, error) {
 	return f.Recipes, nil
 }
 
-// photoFiles expands folders into the JPEG and HEIF files in them. RAF files
-// are never tagged: the camera's look isn't applied to them. Hidden folders
-// and macOS "._" files are skipped.
+// photoFiles expands folders into the JPEG, HEIF and RAF files in them. RAF
+// files are read, never written. Hidden folders and macOS "._" files are
+// skipped.
 func photoFiles(args []string) ([]string, error) {
 	var files []string
 	for _, a := range args {
@@ -338,7 +395,7 @@ func photoFiles(args []string) ([]string, error) {
 			if d.IsDir() && path != a && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && isPhoto(path) && !strings.HasPrefix(d.Name(), "._") {
+			if !d.IsDir() && (isPhoto(path) || strings.EqualFold(filepath.Ext(path), ".raf")) && !strings.HasPrefix(d.Name(), "._") {
 				files = append(files, path)
 			}
 			return nil

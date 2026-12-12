@@ -84,7 +84,7 @@ func ReadFields(obj map[string]any) Fields {
 
 // Output is what fujitag wants recorded for one photo.
 type Output struct {
-	DescLines    []string // "Recipe: …" or "Film Sim: …", and optionally "Settings: …"
+	DescLines    []string // "Settings: …", and "Differs: …" for a partial match
 	Title        string
 	Keywords     []string // "Recipe: Kodak Gold 200", "Film Sim: Classic Chrome"
 	Hierarchical []string // "Recipe|Kodak Gold 200", "Film Sim|Classic Chrome"
@@ -210,9 +210,9 @@ func Plan(kind Kind, cur Fields, want *Output, opt Options) (changes []Change, n
 	return changes, notes
 }
 
-// Description lines fujitag owns, by their prefix. "Film Simulation:" is the
-// form used before "Film Sim:".
-var ownLinePrefixes = []string{"Recipe:", "Film Sim:", "Film Simulation:", "Settings:"}
+// Description lines fujitag owns, by their prefix. "Recipe:", "Film Sim:"
+// and "Film Simulation:" are from earlier versions, and still removed.
+var ownLinePrefixes = []string{"Recipe:", "Film Sim:", "Film Simulation:", "Settings:", "Differs:"}
 
 // IsOwnLine reports whether a description line is one fujitag wrote.
 func IsOwnLine(line string) bool {

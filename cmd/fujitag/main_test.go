@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -58,15 +60,15 @@ func TestRunMatchDryRun(t *testing.T) {
 	}
 	csv := out.String()
 	for _, want := range []string{
-		"DSCF0001.JPG,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,Recipe: Kodak Gold 200 (Classic Chrome)",
-		"DSCF0002.JPG,X-T5,Velvia,none,,,,Film Sim: Velvia",
+		"DSCF0001.JPG + .RAF,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,Kodak Gold 200 (Classic Chrome),Settings: Classic Chrome · DR400",
+		"DSCF0002.JPG,X-T5,Velvia,none,,,,Velvia,Settings: Velvia",
 	} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("CSV lacks %q:\n%s", want, csv)
 		}
 	}
-	if strings.Contains(csv, ".RAF") {
-		t.Error("RAF files must not be listed")
+	if strings.Contains(csv, "DSCF0001.RAF:") {
+		t.Error("a RAF file must never be written")
 	}
 	if err := run(context.Background(), []string{"tag", "-recipes", "testdata/recipes.json", "-from-json", "testdata/photos.json"}, &out, &errOut); err == nil {
 		t.Error("want an error for -from-json without -dry-run")
@@ -78,61 +80,105 @@ func TestPlanTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gold := map[string]any{
-		"SourceFile": "DSCF0001.JPG", "IFD0:Model": "X-T5",
-		"FujiFilm:FilmMode": 1536.0, "FujiFilm:Saturation": 192.0,
-		"FujiFilm:HighlightTone": 24.0, "FujiFilm:ShadowTone": -8.0,
-		"FujiFilm:Sharpness": 2.0, "FujiFilm:NoiseReduction": 736.0, "FujiFilm:Clarity": -2000.0,
-		"FujiFilm:GrainEffectRoughness": 64.0, "FujiFilm:GrainEffectSize": 16.0,
-		"FujiFilm:ColorChromeEffect": 32.0, "FujiFilm:ColorChromeFXBlue": 0.0,
-		"FujiFilm:WhiteBalance": 256.0, "FujiFilm:WhiteBalanceFineTune": "80 -100",
-		"FujiFilm:DynamicRangeSetting": 1.0, "FujiFilm:DevelopmentDynamicRange": 400.0,
-		"XMP-dc:Description": "My caption",
+	dir := t.TempDir()
+	base := filepath.Join(dir, "DSCF0001")
+	for _, f := range []string{".JPG", ".RAF"} {
+		if err := os.WriteFile(base+f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	ownSidecar := map[string]any{"SourceFile": "DSCF0001.JPG.xmp", "XMP-fujitag:Recipe": "Old", "XMP-dc:Description": "Recipe: Old (Velvia)"}
-	rawSidecar := map[string]any{"SourceFile": "DSCF0001.xmp", "XMP-dc:Title": "Classic Chrome", "XMP-xmp:Rating": 3.0}
-	objs := []map[string]any{gold, ownSidecar, rawSidecar}
+	gold := func(path string) map[string]any {
+		return map[string]any{
+			"SourceFile": path, "IFD0:Model": "X-T5",
+			"FujiFilm:FilmMode": 1536.0, "FujiFilm:Saturation": 192.0,
+			"FujiFilm:HighlightTone": 24.0, "FujiFilm:ShadowTone": -8.0,
+			"FujiFilm:Sharpness": 2.0, "FujiFilm:NoiseReduction": 736.0, "FujiFilm:Clarity": -2000.0,
+			"FujiFilm:GrainEffectRoughness": 64.0, "FujiFilm:GrainEffectSize": 16.0,
+			"FujiFilm:ColorChromeEffect": 32.0, "FujiFilm:ColorChromeFXBlue": 0.0,
+			"FujiFilm:WhiteBalance": 256.0, "FujiFilm:WhiteBalanceFineTune": "80 -100",
+			"FujiFilm:DynamicRangeSetting": 1.0, "FujiFilm:DevelopmentDynamicRange": 400.0,
+		}
+	}
+	jpg := gold(base + ".JPG")
+	jpg["XMP-dc:Description"] = "My caption"
+	raf := gold(base + ".RAF")
+	oldScript := map[string]any{"SourceFile": base + ".xmp", "XMP-dc:Title": "Classic Chrome", "XMP-xmp:Rating": 3.0}
+	ownSidecar := map[string]any{"SourceFile": base + ".JPG.xmp", "XMP-fujitag:Recipe": "Old", "XMP-dc:Description": "Recipe: Old (Velvia)"}
 	m := &match.Matcher{Recipes: recipes, Config: match.Default}
-	opt := tag.Options{Fields: []string{tag.FieldDescription}, Fujitag: true, Cleanup: true}
+	opt := tag.Options{Fields: []string{tag.FieldTitle, tag.FieldDescription, tag.FieldKeywords}, Fujitag: true, Cleanup: true}
 
-	byPath := func(ts []tag.Target) map[string]tag.Target {
+	run := func(mode string, objs ...map[string]any) map[string]tag.Target {
+		t.Helper()
+		rows, ts, counts := plan(m, objs, opt, mode, io.Discard)
+		if counts[match.Exact] != 1 || len(rows) != 1 {
+			t.Fatalf("%s: counts %v, rows %d", mode, counts, len(rows))
+		}
 		out := map[string]tag.Target{}
 		for _, tg := range ts {
-			out[tg.Path] = tg
+			if err := tag.Safe(tg); err != nil {
+				t.Errorf("%s: %v", mode, err)
+			}
+			out[filepath.Base(tg.Path)] = tg
 		}
 		return out
 	}
-
-	_, ts, counts := plan(m, objs, opt, false, false, io.Discard)
-	got := byPath(ts)
-	if counts[match.Exact] != 1 || len(got) != 3 {
-		t.Fatalf("counts %v, targets %v", counts, got)
+	value := func(tg tag.Target, name string) string {
+		for _, c := range tg.Changes {
+			if c.Tag == name && len(c.Values) > 0 {
+				return c.Values[0]
+			}
+		}
+		return ""
 	}
+
+	// both: in the JPG, and in the RAF's sidecar (replacing the old script's title); the JPG's own sidecar cleaned.
+	got := run(writeBoth, jpg, raf, oldScript, ownSidecar)
+	if _, ok := got["DSCF0001.RAF"]; ok {
+		t.Error("RAF written")
+	}
+	if d := value(got["DSCF0001.JPG"], "XMP-dc:Description"); !strings.HasPrefix(d, "My caption\nSettings: Classic Chrome · DR400") {
+		t.Errorf("JPG description %q", d)
+	}
+	if v := value(got["DSCF0001.xmp"], "XMP-dc:Title"); v != "Kodak Gold 200 (Classic Chrome)" {
+		t.Errorf("RAF sidecar title %q", v)
+	}
+	if v := value(got["DSCF0001.JPG.xmp"], "XMP-dc:Description"); v != "" {
+		t.Errorf("own sidecar not cleaned: %q", v)
+	}
+
+	// jpeg: only the JPG; the RAF's sidecar loses the old title but no recipe is added.
+	got = run(writeJPEG, jpg, raf, oldScript)
+	if tg, ok := got["DSCF0001.xmp"]; !ok || value(tg, "XMP-dc:Title") != "" || value(tg, "XMP-fujitag:Recipe") != "" {
+		t.Errorf("RAF sidecar in jpeg mode: %+v", tg)
+	}
+
+	// sidecar: DSCF0001.JPG.xmp and DSCF0001.xmp, nothing in the JPG itself.
+	got = run(writeSidecar, jpg, raf)
+	if _, ok := got["DSCF0001.JPG"]; ok {
+		t.Error("JPG written in sidecar mode")
+	}
+	if value(got["DSCF0001.JPG.xmp"], "XMP-fujitag:Recipe") == "" || value(got["DSCF0001.xmp"], "XMP-fujitag:Recipe") == "" {
+		t.Errorf("sidecars: %v", got)
+	}
+
+	// A JPG without a RAF never gets a DSCF0001.xmp.
+	solo := gold(filepath.Join(dir, "DSCF0002.JPG"))
+	rows, ts, _ := plan(m, []map[string]any{solo}, opt, writeBoth, io.Discard)
 	for _, tg := range ts {
-		if err := tag.Safe(tg); err != nil {
-			t.Error(err)
+		if strings.HasSuffix(tg.Path, "DSCF0002.xmp") {
+			t.Error("sidecar created without a RAF")
 		}
 	}
-	if c := got["DSCF0001.JPG"].Changes[0]; c.Values[0] != "My caption\nRecipe: Kodak Gold 200 (Classic Chrome)" {
-		t.Errorf("photo description %q", c.Values)
+	if rows[0].title != "Kodak Gold 200 (Classic Chrome)" {
+		t.Errorf("title %q", rows[0].title)
 	}
 
-	// Sidecar mode: the photo has only its old line removed; the recipe goes to DSCF0001.JPG.xmp.
-	_, ts, _ = plan(m, objs, opt, true, false, io.Discard)
-	got = byPath(ts)
-	if _, ok := got["DSCF0001.JPG.xmp"]; !ok {
-		t.Errorf("no own sidecar target: %v", got)
+	// A RAF on its own is matched from the RAF and gets its sidecar.
+	if err := os.WriteFile(filepath.Join(dir, "DSCF0003.RAF"), nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	for _, tg := range ts {
-		if err := tag.Safe(tg); err != nil {
-			t.Error(err)
-		}
-	}
-
-	// No cleanup: the RAF sidecar is left alone.
-	opt.Cleanup = false
-	_, ts, _ = plan(m, objs, opt, false, false, io.Discard)
-	if _, ok := byPath(ts)["DSCF0001.xmp"]; ok {
-		t.Error("RAF sidecar touched without cleanup")
+	rafOnly := gold(filepath.Join(dir, "DSCF0003.RAF"))
+	if got := run(writeBoth, rafOnly); value(got["DSCF0003.xmp"], "XMP-fujitag:Recipe") != "Kodak Gold 200" {
+		t.Errorf("RAF-only: %v", got)
 	}
 }
