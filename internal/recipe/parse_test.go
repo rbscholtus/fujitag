@@ -75,6 +75,10 @@ func TestParseVariants(t *testing.T) {
 			return r.MonoWarmCool[0] == 0 && r.MonoMagentaGreen[0] == 0
 		}},
 		{"Sharpeness: +1", func(r *Settings) bool { return r.Sharpness[0] == 1 }},
+		{"Tone: +6 (warm)", func(r *Settings) bool { return r.MonoWarmCool[0] == 6 }},
+		{"B&W Toning: 0", func(r *Settings) bool { return r.MonoWarmCool[0] == 0 }},
+		{"Highlight & Shadow: +3", func(r *Settings) bool { return r.Highlight[0] == 3 && r.Shadow[0] == 3 }},
+		{"Dynamic Range: N/A", func(r *Settings) bool { return r.DynamicRange == nil && r.DRangePriority == nil }},
 		{"Dynamic Range: DR-P Strong", func(r *Settings) bool { return eq(r.DRangePriority, "Strong") }},
 		{"Film Simulation: Monochrome+Ye", func(r *Settings) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
 		{"Film Simulation: PRO Neg. Std", func(r *Settings) bool { return eq(r.FilmSimulation, "Pro Neg. Std") }},
@@ -243,6 +247,15 @@ func TestParseNPSPulled(t *testing.T) {
 	if !eq(r.FilmSimulation, "Classic Negative") || r.Sharpness[0] != 1 || r.Clarity[0] != -2 ||
 		!eq(r.ColorChromeFXBlue, "Strong") || !eq(r.WhiteBalance, WhiteBalanceAuto) || r.WBShiftBlue[0] != -4 {
 		t.Errorf("got %+v", r)
+	}
+}
+
+// Notes and non-look settings inside a block are skipped silently.
+func TestParseIgnoredLabels(t *testing.T) {
+	text := "Film Simulation: Classic Chrome\nDynamic Range: DR400\nImage Quality: Normal\nAspect Ratio: 1:1\nHighlight: -1\nShadow: +1\nNote: the WB is Fluorescent 1.\nColor: +2\nUpdate: exposure removed.\nClarity: 0"
+	blocks := ParseLines(strings.Split(text, "\n"))
+	if len(blocks) != 1 || len(blocks[0].Settings.Unparsed) != 0 || blocks[0].Settings.Clarity == nil {
+		t.Errorf("got %+v", blocks)
 	}
 }
 

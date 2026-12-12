@@ -25,8 +25,9 @@ The parser (`internal/recipe`) takes the article text, finds runs of these lines
 
 It also understands:
 
-- Other labels for the same setting: `Film Sim`, `Colour`, `Saturation`, `Highlights`, `Sharpening` (and the typo `Sharpeness`), `Noise Reduction`, `Tone Curve: -1H & +1S`, `D-Range Priority`, `Dynamic Range: DR-P Strong`, `Monochromatic Color: WC +2 & MG -1`. Text in brackets in a label is ignored: `Monochromatic Color (Toning)`.
-- Unknown `Label: value` lines inside a recipe are recorded as unparsed (and shown in the report) instead of ending the recipe.
+- Other labels for the same setting: `Film Sim`, `Colour`, `Saturation`, `Highlights`, `Sharpening` (and the typo `Sharpeness`), `Noise Reduction`, `Tone Curve: -1H & +1S`, `D-Range Priority`, `Dynamic Range: DR-P Strong`, `Monochromatic Color: WC +2 & MG -1`. Text in brackets in a label is ignored: `Monochromatic Color (Toning)`. Older articles: `Tone: +6 (warm)` and `B&W Toning: 0` are Monochromatic Color (warm/cool); `Highlight & Shadow: +3` sets both.
+- `N/A` as a value means "not specified" (`Dynamic Range: N/A`).
+- Unknown `Label: value` lines inside a recipe are recorded as unparsed (and shown in the report) instead of ending the recipe. Notes and settings that don't change the look (`Note:`, `Update:`, `Image Quality:`, `Aspect Ratio:`) are skipped silently.
 - Film simulation forms: `Provia/STD`, `Acros + R`, `Monochrome (Yellow Filter)` (= Monochrome+Ye), and `Acros (including +Ye, +R, or +G)` (Acros with any filter, as alternatives).
 - Typographic minus signs and dashes (`−1`, `–1`).
 - Alternatives: `Color Chrome FX Blue: Weak (or Off)` and `Shadow: +2 (or +1.5)` accept either value.

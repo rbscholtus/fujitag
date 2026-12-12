@@ -27,6 +27,7 @@ const (
 	keyToneCurve
 	keyHighlight
 	keyShadow
+	keyHighlightShadow
 	keyColor
 	keySharpness
 	keyNoiseReduction
@@ -72,6 +73,9 @@ var keyNames = map[string]key{
 	"sharpening":              keySharpness,
 	"sharpeness":              keySharpness,
 	"toning":                  keyMonochromatic,
+	"tone":                    keyMonochromatic,
+	"bwtoning":                keyMonochromatic,
+	"highlightshadow":         keyHighlightShadow,
 	"highisonr":               keyNoiseReduction,
 	"highisonoisereduction":   keyNoiseReduction,
 	"noisereduction":          keyNoiseReduction,
@@ -137,8 +141,11 @@ func ParseLines(lines []string) []Block {
 			case labelled && cur != nil:
 				// An unknown "Label: value" line inside a block (a typo
 				// such as "Sharpeness", or a setting we don't know) is
-				// reported, and doesn't end the block.
-				cur.Unparsed = append(cur.Unparsed, line)
+				// reported, and doesn't end the block. Notes and settings
+				// that aren't part of the look are skipped silently.
+				if !ignoredLabel(line) {
+					cur.Unparsed = append(cur.Unparsed, line)
+				}
 				continue
 			case cur == nil && len(line) <= 40 && len(FilmSimulationsIn(line)) > 0:
 				// A bare film simulation name directly above a block
@@ -193,6 +200,15 @@ func isGenericName(s string) bool {
 	return genericRE.MatchString(strings.TrimSpace(s))
 }
 
+// ignoredLabels are "Label: value" lines inside a recipe that aren't part of
+// its look: notes, and settings that don't change the rendering.
+var ignoredLabels = []string{"note", "notes", "update", "image quality", "aspect ratio", "image size"}
+
+func ignoredLabel(line string) bool {
+	label, _, _ := strings.Cut(strings.ToLower(line), ":")
+	return slices.Contains(ignoredLabels, strings.TrimSpace(label))
+}
+
 // isHeadingLike reports whether a text line could be a recipe heading such as
 // "Vibrant Arizona (X-Trans V)": short, not a sentence, not a photo caption
 // ("Title – Place – Fujifilm X-T5"), not a credit.
@@ -231,6 +247,9 @@ func splitLabel(line string) (k key, val string, labelled bool) {
 // apply parses one setting value into r. Values it can't read are recorded in
 // r.Unparsed.
 func apply(r *Settings, k key, val, line string) {
+	if v := strings.ToLower(strings.TrimSpace(val)); v == "n/a" || v == "na" || v == "none" {
+		return // "Dynamic Range: N/A": not specified
+	}
 	ok := true
 	switch k {
 	case keyFilmSim:
@@ -266,6 +285,9 @@ func apply(r *Settings, k key, val, line string) {
 		r.Highlight, ok = floats(val)
 	case keyShadow:
 		r.Shadow, ok = floats(val)
+	case keyHighlightShadow:
+		r.Highlight, ok = floats(val)
+		r.Shadow = slices.Clone(r.Highlight)
 	case keyColor:
 		r.Color, ok = ints(val)
 	case keySharpness:

@@ -3,3 +3,8 @@
 
 # "Can AI Make a Fujifilm Recipe?": a ChatGPT-made recipe plus a comparison.
 https://fujixweekly.com/2023/04/29/can-ai-make-a-fujifilm-recipe-kodak-ektachrome-e100vs-two-fujifilm-x-t5-x-trans-v-x-trans-iv-film-simulation-recipes/
+
+# Film dial settings and Universal Negative overviews: they describe 14
+# recipes each but don't list their settings in the usual form.
+https://fujixweekly.com/2024/05/16/fujifilm-x-t50-film-dial-settings-14-new-film-simulation-recipes-yes-14/
+https://fujixweekly.com/2025/03/28/universal-negative-14-fujifilm-x100vi-x-trans-v-film-simulation-recipes-yes-14/
