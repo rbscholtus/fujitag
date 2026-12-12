@@ -15,7 +15,7 @@ The camera records every recipe setting in the Fujifilm MakerNote, but not the n
 ## Principles
 
 1. **Only processed images get a recipe.** The film simulation and recipe are applied by the camera when it makes the JPEG or HEIF. A RAF file contains the unprocessed sensor data: it has the recipe's *settings* in its metadata, but the look is not applied. So fujitag never writes a recipe into a RAF file, nor into a sidecar that applies to the RAF.
-2. **The recipe is a description, not a title.** "Kodak Gold 200 (Classic Chrome)" describes how the picture was rendered; it isn't what the picture is called. Title stays yours.
+2. **The recipe is a description, not a title.** "Kodak Gold 200 (Classic Chrome)" describes how the picture was rendered; it isn't what the picture is called. So the default field is Description; Title and Keywords are options (`--field`).
 3. **Never lose metadata you wrote yourself.** fujitag only adds or replaces its own, recognisable parts.
 
 ## File types
@@ -38,9 +38,9 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 |---|---|---|---|---|---|
 | **Sidecar (.xmp)** | Easy and safe: a separate small file; the photo is never touched | One extra file per photo | FastRawViewer, Lightroom (raw files only), digiKam. Ignored by Apple Photos and Finder | Low, but lost when the photo is renamed or moved without it | `DSCF1234.xmp` is shared by `DSCF1234.RAF` and `.JPG` in FastRawViewer and Lightroom, so a recipe written there would appear on the RAF too (see principle 1). Only `DSCF1234.JPG.xmp` naming is safe |
 | **In the file (embedded)** | Easy with ExifTool; rewrites the JPEG/HEIF, keeping its date with `-P` | None | Apple Photos (at import), Finder, Lightroom, FastRawViewer, digiKam | Depends on the field (below) | Travels with the photo everywhere: copies, exports, uploads |
-| **Title field** | Easy | None | Widest; Photos shows it most prominently | **Highest**: the field people fill in themselves | Not used: the recipe isn't a title (principle 2) |
+| **Title field** | Easy | None | Widest; Photos shows it most prominently | **Highest**: the field people fill in themselves | Option only (`--field title`), and only written when empty or holding fujitag's own value |
 | **Description / Caption field** | Easy; our line must be merged with any existing text | None | Photos (Caption), Finder, Lightroom (Caption), FastRawViewer (XMP panel, 1–3 lines), digiKam | **High** if overwritten; **low** when fujitag only replaces its own line | Used: it's what the recipe is |
-| **Keywords / Tags** | Easy; must be merged with existing keywords | None | Photos (Smart Albums), Lightroom, Finder, digiKam. FastRawViewer doesn't show them | **Low** with prefixed keywords (`Recipe: …`), so re-runs remove only ours | Optional: for searching and filtering |
+| **Keywords / Tags** | Easy; must be merged with existing keywords | None | Photos (Smart Albums), Lightroom, Finder, digiKam. FastRawViewer doesn't show them | **Low** with prefixed keywords (`Recipe: …`), so re-runs remove only ours | Option (`--field keywords`): for searching and filtering |
 | **Finder Tags (coloured)** | macOS file attribute, not photo metadata | `._` files on exFAT drives | Finder only; lost on import into Photos | Low | Not used |
 | **Our own fields** (`fujitag:` XMP namespace) | Needs an ExifTool config defining the namespace; fujitag ships it | None | None: only ExifTool and fujitag read them | **None**: no one else writes there | Used as the exact, machine-readable record; can be skipped |
 
@@ -49,9 +49,10 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 - R4. **Default `--write embedded`**: write into JPEG and HEIF files. This is what Apple Photos, Finder and Lightroom read, and FastRawViewer reads it too.
 - R5. `--write sidecar`: write a sidecar instead, for JPEG and HEIF only, always named `DSCF1234.JPG.xmp` / `DSCF1234.HIF.xmp` (set FastRawViewer's *XMP files naming scheme* to match). Never `DSCF1234.xmp`, which would also apply to the RAF.
 - R6. Writing into a file keeps its modification date (`exiftool -P`) and leaves no `_original` copies unless `--backup` is given.
-- R7. Title is never written.
-- R7a. **One place at a time.** fujitag removes its own recipe information from the place it isn't writing to, so a photo never carries two versions that can disagree:
-  - With `--write embedded`, it removes fujitag's description line, prefixed keywords and `fujitag:` fields from the photo's sidecars (`DSCF1234.JPG.xmp`, and `DSCF1234.xmp` if one exists).
+- R7. **Which fields**: `--field` takes one or more of `description` (default), `title` and `keywords`, comma-separated (`--field description,keywords`). This is separate from `--write`, which says *where* (in the file or in a sidecar); every field can go in either place.
+- R7a. **One place at a time.** fujitag removes its own recipe information from the places it isn't writing to, so a photo never carries two versions that can disagree:
+  - From the fields not chosen: switching from `--field title` to `--field description` removes fujitag's title.
+  - With `--write embedded`, it removes fujitag's description line, title, prefixed keywords and `fujitag:` fields from the photo's sidecars (`DSCF1234.JPG.xmp`, and `DSCF1234.xmp` if one exists).
   - With `--write sidecar`, it removes them from inside the JPEG/HEIF.
   - It also removes what the old `fuji-filmsim-to-xmp.command` script wrote: a Title in `DSCF1234.xmp` that is exactly a film simulation name, or a recipe title in the `Kodak Gold 200 · Classic Chrome` form. Nothing else.
   - Only fujitag's own parts are removed. Other text, keywords, ratings and labels stay, and a sidecar file is never deleted, even if nothing of ours is left in it.
@@ -59,8 +60,9 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 
 ## Fields
 
-- R8. **Description** (`XMP-dc:Description`; JPEG also `IPTC:Caption-Abstract`): fujitag owns one line, starting with `Recipe:` or `Film Simulation:`. On a re-run it replaces that line and keeps any other text. If the description was empty, the line is the whole description. With `--description-settings`, a second line with the settings (`DR400 · H−1.5 S+0.5 · Color +3 · …`).
-- R9. **Keywords**, optional (`--keywords`): `Recipe: Kodak Gold 200` and `Film Simulation: Classic Chrome` in `XMP-dc:Subject` (JPEG also `IPTC:Keywords`), and `Recipe|Kodak Gold 200`, `Film Simulation|Classic Chrome` in `XMP-lr:HierarchicalSubject`. The prefixes let a re-run replace them without touching your own keywords.
+- R8. **Description** (`--field description`, the default; `XMP-dc:Description`, JPEG also `IPTC:Caption-Abstract`): fujitag owns one line, starting with `Recipe:` or `Film Simulation:`. On a re-run it replaces that line and keeps any other text. If the description was empty, the line is the whole description. With `--description-settings`, a second line with the settings (`DR400 · H−1.5 S+0.5 · Color +3 · …`).
+- R8a. **Title** (`--field title`; `XMP-dc:Title`, JPEG also `IPTC:ObjectName`): `Kodak Gold 200 (Classic Chrome)`, `≈ Kodak Gold 200 (Classic Chrome)` or `Velvia`. Written only when the title is empty or still holds the value fujitag wrote last time (known from the `fujitag:` fields, or by its form when those are switched off). `--force` overwrites any title.
+- R9. **Keywords** (`--field keywords`): `Recipe: Kodak Gold 200` and `Film Simulation: Classic Chrome` in `XMP-dc:Subject` (JPEG also `IPTC:Keywords`), and `Recipe|Kodak Gold 200`, `Film Simulation|Classic Chrome` in `XMP-lr:HierarchicalSubject`. The prefixes let a re-run replace them without touching your own keywords.
 - R10. **fujitag fields**, on by default, skipped with `--no-fujitag-fields`. In the `fujitag` XMP namespace:
 
   | Field | Example |
@@ -105,5 +107,5 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 |---|---|---|
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done; to be checked against the real site |
 | B | Settings decoder, matcher, `--dry-run` CSV; checked on reference shots | next |
-| C | Writing the description, keywords and fujitag fields, and cleaning up the other location (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | |
+| C | Writing the chosen fields (description, title, keywords) and fujitag fields, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | |
 | D | Apple Photos: update photos already in the library through `osxphotos` | later |

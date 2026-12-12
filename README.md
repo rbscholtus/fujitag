@@ -8,7 +8,7 @@ Fujifilm cameras record every recipe setting (film simulation, grain, Color Chro
 - `Recipe: ≈ Kodak Gold 200 (Classic Chrome)`: close, with one or two settings changed (for example white balance switched for the scene), plus what differs
 - `Film Simulation: Velvia`: no recipe matches, so just the film simulation
 
-It writes into JPEG and HEIF (`.HIF`) files by default, where Apple Photos, Finder, Lightroom and FastRawViewer show it, or into sidecars if you prefer. Your own descriptions, titles and keywords are kept. RAF files never get a recipe: the camera applies the film simulation only to the JPEG/HEIF, so fujitag doesn't write to RAF files or to sidecars that apply to them. The exact match data and the full settings also go into fields of fujitag's own, which you can switch off.
+It writes into JPEG and HEIF (`.HIF`) files by default, where Apple Photos, Finder, Lightroom and FastRawViewer show it, or into sidecars if you prefer. The description is the default field; the title or keywords are options. Your own descriptions, titles and keywords are kept. RAF files never get a recipe: the camera applies the film simulation only to the JPEG/HEIF, so fujitag doesn't write to RAF files or to sidecars that apply to them. The exact match data and the full settings also go into fields of fujitag's own, which you can switch off.
 
 **Documentation**
 
