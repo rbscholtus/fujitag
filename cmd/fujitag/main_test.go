@@ -60,8 +60,8 @@ func TestRunMatchDryRun(t *testing.T) {
 	}
 	csv := out.String()
 	for _, want := range []string{
-		"DSCF0001.JPG + .RAF,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,Kodak Gold 200 (Classic Chrome),Settings: Classic Chrome · DR400",
-		"DSCF0002.JPG,X-T5,Velvia,none,,,,Velvia,Settings: Velvia",
+		"DSCF0001.JPG + .RAF,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,DSCF0001 - Kodak Gold 200 (Classic Chrome),Recipe: Classic Chrome · DR400",
+		"DSCF0002.JPG,X-T5,Velvia,none,,,,DSCF0002 - Velvia,Recipe: Velvia",
 	} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("CSV lacks %q:\n%s", want, csv)
@@ -137,10 +137,10 @@ func TestPlanTargets(t *testing.T) {
 	if _, ok := got["DSCF0001.RAF"]; ok {
 		t.Error("RAF written")
 	}
-	if d := value(got["DSCF0001.JPG"], "XMP-dc:Description"); !strings.HasPrefix(d, "My caption\nSettings: Classic Chrome · DR400") {
+	if d := value(got["DSCF0001.JPG"], "XMP-dc:Description"); !strings.HasPrefix(d, "My caption\nRecipe: Classic Chrome · DR400") {
 		t.Errorf("JPG description %q", d)
 	}
-	if v := value(got["DSCF0001.xmp"], "XMP-dc:Title"); v != "Kodak Gold 200 (Classic Chrome)" {
+	if v := value(got["DSCF0001.xmp"], "XMP-dc:Title"); v != "DSCF0001 - Kodak Gold 200 (Classic Chrome)" {
 		t.Errorf("RAF sidecar title %q", v)
 	}
 	if !got["DSCF0001.JPG.xmp"].Delete {
@@ -181,7 +181,7 @@ func TestPlanTargets(t *testing.T) {
 			t.Error("sidecar created without a RAF")
 		}
 	}
-	if rows[0].title != "Kodak Gold 200 (Classic Chrome)" {
+	if rows[0].title != "DSCF0002 - Kodak Gold 200 (Classic Chrome)" {
 		t.Errorf("title %q", rows[0].title)
 	}
 

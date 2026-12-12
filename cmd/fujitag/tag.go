@@ -219,7 +219,7 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 		}
 		res := m.Match(sh)
 		counts[res.Kind]++
-		out := tag.NewOutput(res, sh, version)
+		out := tag.NewOutput(res, sh, version, filepath.Base(strings.TrimSuffix(src, filepath.Ext(src))))
 
 		var ts []tag.Target
 		add := func(p string, k tag.Kind, want *tag.Output) {

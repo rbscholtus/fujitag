@@ -46,15 +46,15 @@ The main design choices, why they were made, and what else was considered. The r
 
 **Decision.**
 
-- **Title**: `Kodak Gold 200 (Classic Chrome)`, `≈ Kodak Gold 200 (Classic Chrome)`, or just the film simulation (`Sepia`).
-- **Description**: the abbreviated settings (`Settings: Classic Chrome · DR400 · H -1.5 S +0.5 · …`), plus `Differs: DR800 (recipe DR400)` for a partial match.
+- **Title**: the file name and the recipe: `DSCF0001 - Kodak Gold 200 (Classic Chrome)`, `DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)`, or `DSCF0001 - Sepia`.
+- **Description**: the recipe's settings, abbreviated (`Recipe: Classic Chrome · DR400 · H -1.5 S +0.5 · …`), plus `Differs: DR800 (recipe DR400)` for a partial match.
 - **Keywords**: `Recipe: Kodak Gold 200` and `Film Sim: Classic Chrome` (also as `Recipe|…`, `Film Sim|…` hierarchical keywords).
 
 Any of the three can be left out with `-field`.
 
-**Why.** Checked on a Mac: Apple Photos can show only the title under its thumbnails (caption and keywords only in the Info window); FastRawViewer shows title and description; Finder Get Info shows description and keywords. So the recipe goes where it's seen at a glance, and the settings, which are longer, go in the description. Keywords make smart albums and search work. Since the recipe is now the title, the partial match's differences moved into the description.
+**Why.** Checked on a Mac: Apple Photos can show only the title under its thumbnails (caption and keywords only in the Info window); FastRawViewer shows title and description; Finder Get Info shows description and keywords. So the recipe goes where it's seen at a glance, and the settings, which are longer, go in the description. Keywords make smart albums and search work. Since the recipe is now the title, the partial match's differences moved into the description. The title starts with the file name because Apple Photos shows the file name when there is no title, and replacing it lost that (checked). The settings line starts with `Recipe:` rather than `Settings:`: they are the recipe as set in the camera.
 
-**Considered.** Recipe in the description (the first default, 2026-12-12): invisible in the Photos grid. Finder Tags, the only text Finder's Gallery view shows: not used, because every recipe would become a sidebar tag, exFAT drives get `._` files, and the tags don't reach Photos or other computers.
+**Considered.** A title without the file name, and `Settings:` as the description's prefix (both briefly, 2026-12-13). Recipe in the description (the first default, 2026-12-12): invisible in the Photos grid. Finder Tags, the only text Finder's Gallery view shows: not used, because every recipe would become a sidebar tag, exFAT drives get `._` files, and the tags don't reach Photos or other computers.
 
 ### D6. Never overwrite what the user wrote (2026-12-12)
 

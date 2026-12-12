@@ -85,7 +85,7 @@ func ReadFields(obj map[string]any) Fields {
 
 // Output is what fujitag wants recorded for one photo.
 type Output struct {
-	DescLines    []string // "Settings: …", and "Differs: …" for a partial match
+	DescLines    []string // "Recipe: <settings>", and "Differs: …" for a partial match
 	Title        string
 	Keywords     []string // "Recipe: Kodak Gold 200", "Film Sim: Classic Chrome"
 	Hierarchical []string // "Recipe|Kodak Gold 200", "Film Sim|Classic Chrome"
@@ -265,9 +265,21 @@ func isOwnHierarchical(k string) bool {
 	return false
 }
 
-// TitleFor is the title fujitag writes: "Kodak Gold 200 (Classic Chrome)",
-// "≈ Kodak Gold 200 (Classic Chrome)" or just the film simulation.
-func TitleFor(recipeName, match, sim string) string {
+// TitleFor is the title fujitag writes: the file name (without extension)
+// and the recipe, e.g. "DSCF0001 - Kodak Gold 200 (Classic Chrome)",
+// "DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)" or "DSCF0001 - Velvia".
+// Apple Photos shows the file name when there is no title, so it's kept.
+func TitleFor(name, recipeName, match, sim string) string {
+	if name == "" {
+		return recipeTitle(recipeName, match, sim)
+	}
+	return name + titleSep + recipeTitle(recipeName, match, sim)
+}
+
+const titleSep = " - "
+
+// recipeTitle is the recipe part of the title.
+func recipeTitle(recipeName, match, sim string) string {
 	switch {
 	case recipeName == "" || match == "none":
 		return sim
@@ -287,8 +299,13 @@ var (
 // fuji-filmsim-to-xmp script) wrote: what the fujitag fields say it wrote,
 // or, without those, a title of fujitag's form ending in a film simulation.
 func IsOwnTitle(title string, fujitag map[string]string) bool {
+	// The file name in front is optional: titles written before it was
+	// added have none.
+	if _, rest, ok := strings.Cut(title, titleSep); ok && !strings.ContainsAny(title[:len(title)-len(rest)-len(titleSep)], " ") {
+		title = rest
+	}
 	if sim := fujitag["FilmSimulation"]; sim != "" {
-		return title == TitleFor(fujitag["Recipe"], fujitag["Match"], sim)
+		return title == recipeTitle(fujitag["Recipe"], fujitag["Match"], sim)
 	}
 	if isFilmSim(title) {
 		return true

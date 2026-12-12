@@ -32,6 +32,20 @@ func TestMergeLines(t *testing.T) {
 	}
 }
 
+func TestTitleFor(t *testing.T) {
+	tests := []struct{ name, recipe, match, sim, want string }{
+		{"DSCF0001", "Kodak Gold 200", "exact", "Classic Chrome", "DSCF0001 - Kodak Gold 200 (Classic Chrome)"},
+		{"DSCF0001", "Kodak Gold 200", "partial", "Classic Chrome", "DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)"},
+		{"DSCF0001", "", "none", "Sepia", "DSCF0001 - Sepia"},
+		{"", "", "none", "Sepia", "Sepia"},
+	}
+	for _, tt := range tests {
+		if got := TitleFor(tt.name, tt.recipe, tt.match, tt.sim); got != tt.want {
+			t.Errorf("got %q, want %q", got, tt.want)
+		}
+	}
+}
+
 func TestIsOwnTitle(t *testing.T) {
 	fields := map[string]string{"FilmSimulation": "Classic Chrome", "Recipe": "Kodak Gold 200", "Match": "partial"}
 	tests := []struct {
@@ -41,6 +55,10 @@ func TestIsOwnTitle(t *testing.T) {
 	}{
 		{"≈ Kodak Gold 200 (Classic Chrome)", fields, true},
 		{"Kodak Gold 200 (Classic Chrome)", fields, false}, // not what we wrote last time
+		{"DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)", fields, true},
+		{"DSCF0001 - Velvia", nil, true},
+		{"DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)", nil, true},
+		{"Harbour at dusk - Velvia", nil, false}, // a user's title with spaces before the dash
 		{"Harbour at dusk", nil, false},
 		{"Velvia", nil, true},
 		{"Kodak Gold 200 (Classic Chrome)", nil, true},
