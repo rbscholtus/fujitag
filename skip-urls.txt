@@ -1,0 +1,5 @@
+# Articles fujitag scrape never reads, one URL per line. Use it for articles
+# whose recipes you don't want recognised. Lines starting with # are ignored.
+
+# "Can AI Make a Fujifilm Recipe?": a ChatGPT-made recipe plus a comparison.
+https://fujixweekly.com/2023/04/29/can-ai-make-a-fujifilm-recipe-kodak-ektachrome-e100vs-two-fujifilm-x-t5-x-trans-v-x-trans-iv-film-simulation-recipes/

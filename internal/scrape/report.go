@@ -120,6 +120,7 @@ func (w *reportWriter) pageSections(r *Result) {
 
 func (w *reportWriter) recipeSections(r *Result) {
 	var merged, unparsed, alts, miss []string
+	older := 0
 	groups := map[string][]string{}
 	for _, rc := range r.Recipes {
 		if len(rc.Variants) > 1 {
@@ -137,7 +138,11 @@ func (w *reportWriter) recipeSections(r *Result) {
 			if a := alternatives(&v.Settings); len(a) > 0 {
 				alts = append(alts, fmt.Sprintf("**%s**: %s", l, strings.Join(a, "; ")))
 			}
-			if m := missing(&v.Settings); len(m) > 0 {
+			switch m := missing(&v.Settings); {
+			case len(m) == 0:
+			case olderCameraGaps(m):
+				older++
+			default:
 				miss = append(miss, fmt.Sprintf("**%s**: no %s", l, strings.Join(m, ", ")))
 			}
 			fp := Fingerprint(&v.Settings)
@@ -154,7 +159,11 @@ func (w *reportWriter) recipeSections(r *Result) {
 	w.section("Recipes with several variants", "Versions with the same name, merged into one recipe. Check that they really are the same recipe.", merged)
 	w.section("Setting lines that couldn't be read", "", unparsed)
 	w.section("Recipes with alternatives", "Any of the listed values counts as a match.", alts)
-	w.section("Recipes missing core settings", "Missing settings aren't compared, so these can only give a partial match on cameras that have them.", miss)
+	intro := "Missing settings aren't compared, so these can only give a partial match on cameras that have them."
+	if older > 0 {
+		intro += fmt.Sprintf(" Not listed: %d variants that only lack FX Blue, Clarity or grain size, which older cameras (X-T3, X-T30, X-H1, ...) don't have.", older)
+	}
+	w.section("Recipes missing core settings", intro, miss)
 	w.section("Different recipes with identical settings", "These can't be told apart from a photo; both names are shown.", same)
 }
 
@@ -251,6 +260,17 @@ func alternatives(rc *recipe.Settings) []string {
 	add("noise reduction", len(rc.NoiseReduction), rc.NoiseReduction)
 	add("clarity", len(rc.Clarity), rc.Clarity)
 	return out
+}
+
+// olderCameraGaps reports whether the missing settings are only ones older
+// cameras don't have.
+func olderCameraGaps(missing []string) bool {
+	for _, m := range missing {
+		if m != "FX blue" && m != "clarity" && m != "grain size" {
+			return false
+		}
+	}
+	return true
 }
 
 func missing(rc *recipe.Settings) []string {

@@ -76,6 +76,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	var listings stringList
 	fs.Var(&listings, "listing", "listing page to read article links from (repeatable; default: the X-Trans V and X-Trans IV recipe indexes)")
 	extras := fs.String("extra", "extra-urls.txt", "file with more article URLs, one per line, optionally \"URL | Name\" (skipped if missing)")
+	skipFile := fs.String("skip", "skip-urls.txt", "file with article URLs never to read, one per line (skipped if missing)")
 	cacheDir := fs.String("cache", ".cache/fujixweekly", "directory for saved article pages")
 	out := fs.String("out", "recipes.json", "recipes file to write")
 	report := fs.String("report", "scrape-report.md", "report file to write")
@@ -104,9 +105,27 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		return fmt.Errorf("extra urls: %w", err)
 	}
 
+	var skip []string
+	switch f, err := os.Open(*skipFile); {
+	case err == nil:
+		skipList, err := scrape.ParseExtras(f)
+		_ = f.Close()
+		if err != nil {
+			return fmt.Errorf("%s: %w", *skipFile, err)
+		}
+		for _, e := range skipList {
+			skip = append(skip, e.URL)
+		}
+	case errors.Is(err, os.ErrNotExist) && !isSet(fs, "skip"):
+		// The default file is optional.
+	default:
+		return fmt.Errorf("skip urls: %w", err)
+	}
+
 	res, err := scrape.Run(ctx, scrape.Options{
 		Listings: listings,
 		Extras:   extraList,
+		Skip:     skip,
 		CacheDir: *cacheDir,
 		Refresh:  *refresh,
 		Offline:  *offline,
@@ -164,8 +183,8 @@ func cmdParse(args []string, stdout, stderr io.Writer) error {
 		var found []parsed
 		for _, b := range recipe.ParseLines(art.Lines) {
 			sensors := recipe.SensorsIn(art.Title)
-			if b.Sensor != "" {
-				sensors = recipe.SensorsIn(b.Sensor)
+			if len(b.Sensors) > 0 {
+				sensors = b.Sensors
 			}
 			found = append(found, parsed{Heading: b.Heading, Sensors: sensors, Recipe: b.Settings})
 		}

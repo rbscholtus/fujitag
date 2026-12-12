@@ -32,3 +32,27 @@ func TestSensorsIn(t *testing.T) {
 		}
 	}
 }
+
+func TestStripCameras(t *testing.T) {
+	v, iv, iii := "X-Trans V", "X-Trans IV", "X-Trans III"
+	tests := []struct {
+		in, rest string
+		sensors  []string
+	}{
+		{"Vintage Eterna for the Fujifilm X-H1, X-T3, & X-T30", "Vintage Eterna", []string{iv, iii}},
+		{"Vintage Eterna for Fujifilm X-Trans V", "Vintage Eterna", []string{v}},
+		{"X-Pro3, X100V, X-T4, X-S10, X-E4, & X-T30 II", "", []string{iv}},
+		{"(X-T4, X-S10, X-E4, & X-T30 II)", "", []string{iv}},
+		{"Pushed CineStill 800T (X100V + X-Pro3)", "Pushed CineStill 800T", []string{iv}},
+		{"Vibrant Arizona (X-Trans IV)", "Vibrant Arizona", []string{iv}},
+		{"Kodak Gold 200", "Kodak Gold 200", nil},
+		{"Fujifilm Negative (X-T5)", "Fujifilm Negative", []string{v}},
+		{"Fujicolor Pro 160NS Pulled -1", "Fujicolor Pro 160NS Pulled -1", nil},
+	}
+	for _, tt := range tests {
+		rest, sensors := StripCameras(tt.in)
+		if rest != tt.rest || !reflect.DeepEqual(sensors, tt.sensors) {
+			t.Errorf("StripCameras(%q) = %q, %v; want %q, %v", tt.in, rest, sensors, tt.rest, tt.sensors)
+		}
+	}
+}

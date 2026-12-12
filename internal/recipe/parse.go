@@ -107,20 +107,21 @@ var (
 )
 
 // ParseLines finds the recipe blocks in the text lines of an article and
-// returns one Block per recipe block, in page order. Names are left empty; the
-// caller knows the page title. Each block carries the nearest heading-like
-// line above it (for naming recipes on pages with several) and the sensor
-// generation that heading names, such as "X-Trans IV".
+// returns one Block per recipe block, in page order. Names are left empty;
+// the caller knows the page title. Each block carries the nearest
+// heading-like line above it (for naming recipes on pages with several),
+// with camera models and sensor names removed, and the sensors those named.
+// A heading that is only a camera list ("X-Pro3, X100V, X-T4, ...") gives
+// sensors but no name; the heading above it then gives the name.
 func ParseLines(lines []string) []Block {
 	var blocks []Block
 	var cur *Settings
-	var heading, simLine string
-	cand := "" // last heading-like line since the previous block
+	var heading, cand, simLine string
+	var sensors, candSensors []string
 
 	flush := func() {
 		if cur != nil && cur.SettingCount() >= minSettings && len(cur.FilmSimulation) > 0 {
-			name, sensor := splitSensor(heading)
-			blocks = append(blocks, Block{Settings: cur, Heading: name, Sensor: sensor})
+			blocks = append(blocks, Block{Settings: cur, Heading: heading, Sensors: sensors})
 		}
 		cur = nil
 	}
@@ -149,13 +150,23 @@ func ParseLines(lines []string) []Block {
 			flush()
 			simLine = ""
 			if isHeadingLike(line) {
-				cand = line
+				rest, sens := StripCameras(line)
+				switch {
+				case rest == "" && len(sens) > 0:
+					candSensors = sens // a camera list under the name
+				default:
+					cand, candSensors = rest, sens
+				}
 			}
 			continue
 		}
 		if cur == nil {
 			cur = &Settings{}
-			heading, cand = cand, ""
+			heading, sensors = cand, candSensors
+			if isGenericName(heading) {
+				heading = ""
+			}
+			cand, candSensors = "", nil
 			if simLine != "" && k != keyFilmSim {
 				cur.FilmSimulation = FilmSimulationsIn(simLine)
 			}
@@ -170,8 +181,16 @@ func ParseLines(lines []string) []Block {
 // Block is one recipe found in an article.
 type Block struct {
 	Settings *Settings
-	Heading  string // nearest heading-like line above the block, sensor removed
-	Sensor   string // sensor generation named in that heading, e.g. "X-Trans IV"; "" if none
+	Heading  string   // nearest heading-like line above the block, cameras removed; "" if none or generic
+	Sensors  []string // sensors that heading (or a camera list under it) names; nil if none
+}
+
+// genericRE matches headings that aren't recipe names: "Exposure 1",
+// "Version 2", "Option B", "Recipe".
+var genericRE = regexp.MustCompile(`(?i)^(?:exposure|version|option|variation|variant|part|recipe|settings?|example|alternative)s?\s*(?:#?\s*\w)?$`)
+
+func isGenericName(s string) bool {
+	return genericRE.MatchString(strings.TrimSpace(s))
 }
 
 // isHeadingLike reports whether a text line could be a recipe heading such as
@@ -191,27 +210,6 @@ func isHeadingLike(line string) bool {
 		}
 	}
 	return true
-}
-
-// sensorRE finds a sensor generation in a heading: "(X-Trans V)",
-// "— X-Trans IV", "(X-H1)".
-var sensorRE = regexp.MustCompile(`(?i)\s*[(\-]?\s*\b(x-trans\s+(?:v|iv|iii|ii|i)|x-h1|gfx)\b\s*\)?`)
-
-// splitSensor removes a sensor generation from a heading and returns both,
-// e.g. "Vibrant Arizona (X-Trans V)" → "Vibrant Arizona", "X-Trans V".
-func splitSensor(heading string) (name, sensor string) {
-	m := sensorRE.FindStringSubmatchIndex(heading)
-	if m == nil {
-		return heading, ""
-	}
-	sensor = heading[m[2]:m[3]]
-	if strings.HasPrefix(strings.ToLower(sensor), "x-trans") {
-		sensor = "X-Trans " + strings.ToUpper(strings.TrimSpace(sensor[len("x-trans"):]))
-	} else {
-		sensor = strings.ToUpper(sensor)
-	}
-	name = strings.TrimSpace(heading[:m[0]] + heading[m[1]:])
-	return strings.TrimRight(name, " -—:"), sensor
 }
 
 // splitLabel recognises "Key: value" setting lines. labelled is true for any

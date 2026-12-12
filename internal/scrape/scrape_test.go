@@ -283,3 +283,36 @@ func TestMissingWithDRangePriority(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitTitleAndLocalNames(t *testing.T) {
+	if got := splitTitle("Expired Slide + Expired Slide v2", 2); !reflect.DeepEqual(got, []string{"Expired Slide", "Expired Slide v2"}) {
+		t.Errorf("splitTitle = %v", got)
+	}
+	if got := splitTitle("KodaNeg VC & NC", 2); got != nil {
+		t.Errorf("splitTitle split a one-word part: %v", got)
+	}
+
+	block := "Film Simulation: Provia\nDynamic Range: DR400\nHighlight: -1\nShadow: +1\nColor: +2\nClarity: 0\n"
+	page := func(title string) *Article {
+		return &Article{Title: title, Lines: strings.Split("Exposure 1\n\n"+block+"\nText.\n\nExposure 2\n\n"+block, "\n")}
+	}
+	a := variantsFrom(page("Bleach Bypass"), "", "", "https://fujixweekly.com/a/", "listing", nil)
+	b := variantsFrom(page("Split-Toned B&W"), "", "", "https://fujixweekly.com/b/", "listing", nil)
+	if a[0].Name != "Bleach Bypass #1" || !a[0].Local {
+		t.Errorf("generic headings should give local numbered names: %+v", a[0])
+	}
+	if recipes := Merge(append(a, b...)); len(recipes) != 4 {
+		t.Errorf("local names from different articles merged: %v", names(recipes))
+	}
+
+	two := variantsFrom(page("Two Fujifilm X-Trans IV Film Simulation Recipes: Expired Slide + Expired Slide v2"), "", "", "u", "listing", nil)
+	if two[0].Name != "Expired Slide" || two[1].Name != "Expired Slide v2" {
+		t.Errorf("names from title = %q, %q", two[0].Name, two[1].Name)
+	}
+}
+
+func TestCleanNameCameras(t *testing.T) {
+	if got := CleanName("Pushed CineStill 800T (X100V + X-Pro3)"); got != "Pushed CineStill 800T" {
+		t.Errorf("CleanName = %q", got)
+	}
+}

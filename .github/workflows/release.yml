@@ -29,7 +29,7 @@ jobs:
             GOOS=$os GOARCH=$arch go build -trimpath \
               -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
               -o "dist/$name/fujitag" ./cmd/fujitag
-            cp README.md LICENSE extra-urls.txt "dist/$name/"
+            cp README.md LICENSE extra-urls.txt skip-urls.txt "dist/$name/"
             tar -C dist -czf "dist/$name.tar.gz" "$name"
           done
           (cd dist && sha256sum ./*.tar.gz > SHA256SUMS)

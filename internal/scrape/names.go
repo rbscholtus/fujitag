@@ -3,6 +3,8 @@ package scrape
 import (
 	"regexp"
 	"strings"
+
+	"github.com/rbscholtus/fujitag/internal/recipe"
 )
 
 var (
@@ -30,6 +32,9 @@ func CleanName(title string) string {
 		t = s
 	}
 	t = strings.TrimSpace(quotesRE.ReplaceAllString(strings.TrimSpace(t), ""))
+	if rest, _ := recipe.StripCameras(t); rest != "" {
+		t = rest // "Pushed CineStill 800T (X100V + X-Pro3)" → "Pushed CineStill 800T"
+	}
 	if t == "" {
 		return strings.TrimSpace(title)
 	}

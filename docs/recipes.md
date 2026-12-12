@@ -31,7 +31,11 @@ It also understands:
 - Typographic minus signs and dashes (`−1`, `–1`).
 - Alternatives: `Color Chrome FX Blue: Weak (or Off)` and `Shadow: +2 (or +1.5)` accept either value.
 - Older multi-recipe pages, where each recipe has a heading and a bare film simulation line (`PRO Neg. Hi`) instead of `Film Simulation: ...`.
-- Pages with several recipes are named after the heading above each recipe: the last short line that isn't a sentence, a photo caption (`Title – Place – Fujifilm X-T5`) or a credit. Same names get numbers.
+- Pages with several recipes are named after the heading above each recipe: the last short line that isn't a sentence, a photo caption (`Title – Place – Fujifilm X-T5`) or a credit.
+  - Camera models, sensor names and filler are removed from headings and names: `Vintage Eterna for the Fujifilm X-H1, X-T3, & X-T30` → `Vintage Eterna`, `Pushed CineStill 800T (X100V + X-Pro3)` → `Pushed CineStill 800T`. The cameras give the variant's sensors.
+  - A heading that is only a camera list (`X-Pro3, X100V, X-T4, X-S10, X-E4, & X-T30 II`) gives sensors; the heading above it gives the name.
+  - Generic headings (`Exposure 1`, `Version 2`) aren't names.
+  - Without usable headings, a title that lists exactly as many names as the page has recipes (`Expired Slide + Expired Slide v2`) names them in order. Otherwise the recipes are numbered (`Bleach Bypass #1`); numbered names are never merged with other articles.
 - Sensor versions: a heading such as `Vibrant Arizona (X-Trans V)` / `(X-Trans IV)` / `(X-H1)` marks the version for that sensor.
 
 ## Sensors and variants

@@ -82,3 +82,54 @@ func MergeSensors(lists ...[]string) []string {
 	}
 	return out
 }
+
+// cameraREs match camera models and sensor names in original text, e.g.
+// "X-T30 II", "X100VI", "X-Trans IV", "Fifth-Generation". Built from
+// cameraSensors, longest first.
+var cameraREs = func() []*regexp.Regexp {
+	res := make([]*regexp.Regexp, 0, 2+len(cameraSensors))
+	res = append(res,
+		regexp.MustCompile(`(?i)\bx-?\s?trans\s+(?:iv|v|iii|ii|i)(?:\s*(?:&|and|\+|/|,)\s*(?:iv|v|iii|ii|i)\b)*`),
+		regexp.MustCompile(`(?i)\bgfx\s?\w*`),
+	)
+	for _, c := range cameraSensors {
+		parts := strings.Fields(c.camera)
+		for i, p := range parts {
+			parts[i] = regexp.QuoteMeta(p)
+		}
+		res = append(res, regexp.MustCompile(`(?i)\b`+strings.Join(parts, `[\s-]?`)+`\b`))
+	}
+	return res
+}()
+
+// fillerRE matches what's left around camera lists once the models are gone:
+// "for the Fujifilm", "for", "&", commas, brackets.
+var (
+	fillerRE   = regexp.MustCompile(`(?i)\bfor\s+(?:the\s+)?(?:fujifilm|fuji)\b|\bfor(?:\s+the)?\s*$|^\s*(?:for|the)\b`)
+	leftoverRE = regexp.MustCompile(`[\s,&+/()\-–—:;]+$|^[\s,&+/()\-–—:;]+`)
+	emptyParen = regexp.MustCompile(`\(\s*[,&+/\s]*\)`)
+	joinersRE  = regexp.MustCompile(`(?i)(?:\s*(?:,|&|\+|\band\b|/)\s*){2,}`)
+)
+
+// StripCameras removes camera models, sensor names and the filler around
+// them from a heading or name, and returns what's left plus the sensors the
+// removed text named. "Vintage Eterna for the Fujifilm X-H1, X-T3, & X-T30"
+// gives "Vintage Eterna" and [X-Trans IV, X-Trans III]; a pure camera list
+// ("X-Pro3, X100V, X-T4, X-S10, X-E4, & X-T30 II") gives "" and [X-Trans IV].
+func StripCameras(s string) (rest string, sensors []string) {
+	sensors = SensorsIn(s)
+	rest = s
+	for _, re := range cameraREs {
+		rest = re.ReplaceAllString(rest, " ")
+	}
+	if rest == s {
+		return strings.TrimSpace(s), sensors
+	}
+	for range 3 {
+		rest = emptyParen.ReplaceAllString(rest, " ")
+		rest = joinersRE.ReplaceAllString(rest, " ")
+		rest = fillerRE.ReplaceAllString(rest, " ")
+		rest = leftoverRE.ReplaceAllString(strings.Join(strings.Fields(rest), " "), "")
+	}
+	return strings.TrimSpace(rest), sensors
+}

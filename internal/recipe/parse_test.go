@@ -361,22 +361,34 @@ func TestParseHeadingsAndSensors(t *testing.T) {
 		t.Fatalf("got %d blocks, want %d", len(blocks), len(want))
 	}
 	for i, w := range want {
-		if blocks[i].Heading != w.heading || blocks[i].Sensor != w.sensor {
-			t.Errorf("block %d: heading %q sensor %q, want %q %q", i, blocks[i].Heading, blocks[i].Sensor, w.heading, w.sensor)
+		if blocks[i].Heading != w.heading || !reflect.DeepEqual(blocks[i].Sensors, []string{w.sensor}) {
+			t.Errorf("block %d: heading %q sensors %v, want %q %q", i, blocks[i].Heading, blocks[i].Sensors, w.heading, w.sensor)
 		}
 	}
 }
 
-func TestSplitSensor(t *testing.T) {
-	tests := []struct{ in, name, sensor string }{
-		{"Vibrant Arizona (X-Trans V)", "Vibrant Arizona", "X-Trans V"},
-		{"Vintage Eterna — X-Trans IV", "Vintage Eterna", "X-Trans IV"},
-		{"Vintage Eterna (X-H1)", "Vintage Eterna", "X-H1"},
-		{"Kodak Ektachrome E100VS v2", "Kodak Ektachrome E100VS v2", ""},
+// Headings that are camera lists give sensors; the line above names the
+// recipe (as on the KodaNeg VC & NC page). Generic headings give no name.
+func TestParseCameraListAndGenericHeadings(t *testing.T) {
+	block := "Film Simulation: Provia\nDynamic Range: DR400\nHighlight: -1\nShadow: +1\nColor: +2\nClarity: 0\n"
+	text := "KodaNeg VC\n\nX-Pro3, X100V, X-T4, X-S10, X-E4, & X-T30 II\n\n" + block +
+		"\nExample photographs:\n\nExposure 1\n\n" + block +
+		"\nVintage Eterna for the Fujifilm X-H1, X-T3, & X-T30\n\n" + block
+	blocks := ParseLines(strings.Split(text, "\n"))
+	if len(blocks) != 3 {
+		t.Fatalf("got %d blocks", len(blocks))
 	}
-	for _, tt := range tests {
-		if n, s := splitSensor(normalizeSpace(tt.in)); n != tt.name || s != tt.sensor {
-			t.Errorf("splitSensor(%q) = %q, %q; want %q, %q", tt.in, n, s, tt.name, tt.sensor)
+	want := []struct {
+		heading string
+		sensors []string
+	}{
+		{"KodaNeg VC", []string{"X-Trans IV"}},
+		{"", nil},
+		{"Vintage Eterna", []string{"X-Trans IV", "X-Trans III"}},
+	}
+	for i, w := range want {
+		if blocks[i].Heading != w.heading || !reflect.DeepEqual(blocks[i].Sensors, w.sensors) {
+			t.Errorf("block %d: %q %v, want %q %v", i, blocks[i].Heading, blocks[i].Sensors, w.heading, w.sensors)
 		}
 	}
 }

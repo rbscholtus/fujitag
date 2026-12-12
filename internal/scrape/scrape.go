@@ -46,6 +46,7 @@ type Extra struct {
 type Options struct {
 	Listings []string // listing pages; their article links are read
 	Extras   []Extra  // more articles, e.g. X-Trans IV recipes used on the X-T5
+	Skip     []string // articles never to read, e.g. ones whose recipes you don't want
 	CacheDir string   // where article HTML is kept between runs
 	Refresh  bool     // fetch articles again even if cached
 	Offline  bool     // never fetch; use only the cache (listings too)
@@ -57,6 +58,7 @@ type Options struct {
 // Found is one recipe variant as found on a page, with the name it had there.
 type Found struct {
 	Name    string
+	Local   bool // a numbered name made up for this page; never merged with other articles
 	Variant *recipe.Variant
 }
 
@@ -146,6 +148,13 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 		seen[u] = true
 		items = append(items, item{url: u, name: e.Name, source: "extra"})
 	}
+	if len(opts.Skip) > 0 {
+		skip := map[string]bool{}
+		for _, u := range opts.Skip {
+			skip[strings.TrimSuffix(u, "/")+"/"] = true
+		}
+		items = slices.DeleteFunc(items, func(it item) bool { return skip[it.url] })
+	}
 	if opts.Limit > 0 && len(items) > opts.Limit {
 		items = items[:opts.Limit]
 	}
@@ -186,11 +195,17 @@ func Run(ctx context.Context, opts Options) (*Result, error) {
 	return res, nil
 }
 
-// variantsFrom turns the recipe blocks of one article into variants. Several
-// blocks on one page are named after the heading above each, or numbered.
-// A variant's sensors come from its heading ("Vibrant Arizona (X-Trans IV)")
-// if it names one, else from the article title and URL plus the listing pages
-// the article is on.
+// variantsFrom turns the recipe blocks of one article into variants.
+//
+// Names: one block takes the article's name. Several blocks take the heading
+// above each; if headings are missing and the title lists exactly that many
+// names ("Expired Slide + Expired Slide v2"), those, in order; otherwise the
+// article name numbered ("... #2"), marked as local so it never merges with
+// another article.
+//
+// Sensors: those the block's heading names ("(X-Trans IV)", a camera list),
+// else those the article title and URL name plus the listing pages the
+// article is on.
 func variantsFrom(art *Article, name, linkTitle, u, source string, listSensors []string) []Found {
 	blocks := recipe.ParseLines(art.Lines)
 	base := name
@@ -199,21 +214,57 @@ func variantsFrom(art *Article, name, linkTitle, u, source string, listSensors [
 	}
 	pageSensors := recipe.MergeSensors(recipe.SensorsIn(art.Title+" "+linkTitle+" "+u), listSensors)
 
+	var titled []string
+	if len(blocks) > 1 && name == "" {
+		titled = splitTitle(CleanName(art.Title), len(blocks))
+		if titled == nil {
+			titled = splitTitle(base, len(blocks))
+		}
+	}
+
 	out := make([]Found, 0, len(blocks))
 	for i, b := range blocks {
-		n := base
+		f := Found{Name: base}
 		if len(blocks) > 1 {
-			n = cmp.Or(CleanName(b.Heading), fmt.Sprintf("%s #%d", base, i+1))
+			switch {
+			case b.Heading != "":
+				f.Name = CleanName(b.Heading)
+			case titled != nil:
+				f.Name = titled[i]
+			default:
+				f.Name, f.Local = fmt.Sprintf("%s #%d", base, i+1), true
+			}
 		}
 		sensors := pageSensors
-		if b.Sensor != "" {
-			sensors = recipe.SensorsIn(b.Sensor)
+		if len(b.Sensors) > 0 {
+			sensors = b.Sensors
 		}
-		out = append(out, Found{Name: n, Variant: &recipe.Variant{
-			Sensors: sensors, URL: u, Source: source, Settings: *b.Settings,
-		}})
+		f.Variant = &recipe.Variant{Sensors: sensors, URL: u, Source: source, Settings: *b.Settings}
+		out = append(out, f)
 	}
 	return out
+}
+
+// splitTitle splits "A + B" or "A & B" into n names, or returns nil. Every
+// part must have at least two words, so "KodaNeg VC & NC" isn't split.
+func splitTitle(title string, n int) []string {
+	for _, sep := range []string{" + ", " & ", " and "} {
+		parts := strings.Split(title, sep)
+		if len(parts) != n {
+			continue
+		}
+		ok := true
+		for i, p := range parts {
+			parts[i] = strings.TrimSpace(p)
+			if len(strings.Fields(parts[i])) < 2 {
+				ok = false
+			}
+		}
+		if ok {
+			return parts
+		}
+	}
+	return nil
 }
 
 // Merge groups variants by recipe name into recipes, sorted by name. Names
@@ -225,7 +276,7 @@ func Merge(found []Found) []*recipe.Recipe {
 	byKey := map[string]*recipe.Recipe{}
 	var order []string
 	for _, f := range found {
-		k := nameKey(f.Name)
+		k := foundKey(f)
 		r, ok := byKey[k]
 		if !ok {
 			r = &recipe.Recipe{Name: f.Name}
@@ -248,7 +299,7 @@ func Merge(found []Found) []*recipe.Recipe {
 			return cmp.Compare(newest(a.Sensors), newest(b.Sensors))
 		})
 		for _, f := range found {
-			if nameKey(f.Name) == k && f.Variant == r.Variants[0] {
+			if foundKey(f) == k && f.Variant == r.Variants[0] {
 				r.Name = f.Name
 				break
 			}
@@ -270,6 +321,14 @@ func newest(sensors []string) int {
 		}
 	}
 	return len(recipe.Sensors)
+}
+
+// foundKey is the merge key: the name, plus the article for local names.
+func foundKey(f Found) string {
+	if f.Local {
+		return nameKey(f.Name) + " " + f.Variant.URL
+	}
+	return nameKey(f.Name)
 }
 
 func nameKey(name string) string {

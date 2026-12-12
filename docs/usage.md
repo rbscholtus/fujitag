@@ -28,17 +28,18 @@ fujitag scrape                # all of them (~300 articles, about 15 minutes the
 What it does:
 
 1. Reads the listing pages for article links (default: the [X-Trans V](https://fujixweekly.com/fujifilm-x-trans-v-recipes/) and [X-Trans IV](https://fujixweekly.com/fujifilm-x-trans-iv-recipes/) recipe indexes, because many photos on newer cameras are taken with X-Trans IV recipes too).
-2. Adds the articles in `extra-urls.txt`: recipes you use that aren't on a listing. One URL per line, optionally `URL | Recipe name`.
+2. Adds the articles in `extra-urls.txt`: recipes you use that aren't on a listing. One URL per line, optionally `URL | Recipe name`. Leaves out the articles in `skip-urls.txt` (same format), for recipes you don't want recognised; it ships with the "Can AI Make a Fujifilm Recipe?" article.
 3. Fetches each article politely: it checks robots.txt, waits 3 seconds between requests, and keeps every page in `.cache/fujixweekly/`. Later runs read the cache; only the listings are fetched again.
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...), works out which sensors each one is for, and merges versions of the same recipe into one recipe with variants. See [recipes.md](recipes.md).
 5. Writes `recipes.json` and `scrape-report.md`.
 
-Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), recipes with several variants (check that they really are the same recipe), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings, different recipes with identical settings, the number of recipes per film simulation and per sensor, and a table of all recipes (name, film simulation, sensors, article links).
+Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), recipes with several variants (check that they really are the same recipe), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings (older recipes that only lack FX Blue, Clarity or grain size, which older cameras don't have, are counted rather than listed), different recipes with identical settings, the number of recipes per film simulation and per sensor, and a table of all recipes (name, film simulation, sensors, article links).
 
 | Flag | Default | |
 |---|---|---|
 | `-listing URL` | the X-Trans V and IV listings | listing page to read; repeat for several (replaces the defaults) |
 | `-extra FILE` | `extra-urls.txt` | more articles; skipped if the default file is missing |
+| `-skip FILE` | `skip-urls.txt` | articles never to read; skipped if the default file is missing |
 | `-cache DIR` | `.cache/fujixweekly` | saved pages |
 | `-out FILE` | `recipes.json` | |
 | `-report FILE` | `scrape-report.md` | |
