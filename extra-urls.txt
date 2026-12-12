@@ -1,0 +1,13 @@
+# Articles to read in addition to the X-Trans V listing page
+# (https://fujixweekly.com/fujifilm-x-trans-v-recipes/).
+#
+# One URL per line, optionally followed by "| Recipe name" to override the
+# name taken from the article title. Lines starting with # are ignored.
+#
+# Use this for recipes you shoot on the X-T5 that were published for older
+# sensors (X-Trans IV) and so aren't on the X-Trans V listing. X-T5 tweaks to
+# their settings (for example FX Blue Off instead of Weak) go in
+# overrides.json, not here.
+
+https://fujixweekly.com/2022/06/11/fujifilm-x-trans-iv-film-simulation-recipe-reggies-portra/ | Reggie's Portra
+https://fujixweekly.com/2021/05/30/fujifilm-x-trans-iv-x-pro3-x100v-x-t4-x-s10-x-e4-film-simulation-recipe-fujicolor-nps-160-pulled/ | Fujicolor NPS 160 Pulled

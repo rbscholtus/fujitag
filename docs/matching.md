@@ -1,0 +1,49 @@
+# Matching a photo to a recipe
+
+How fujitag decides which recipe a photo was taken with (phase B; not built yet). The settings come from the Fujifilm MakerNote, read with ExifTool; the recipes from `recipes.json` plus `overrides.json`.
+
+## Settings compared
+
+| Setting | ExifTool tag (`-n`) | Kind | Notes |
+|---|---|---|---|
+| Film simulation | `FilmMode`, `Saturation` | must match | B&W sims (Acros, Monochrome, Sepia, with filters) are stored in `Saturation`; `FilmMode` is then empty |
+| White balance mode | `WhiteBalance` | category | Kelvin: also compare `ColorTemperature` |
+| WB shift red, blue | `WhiteBalanceFineTune` | steps | Stored ×20 (camera R+2 is `40`). Only compared when the WB mode matches: Fuji keeps a separate shift per WB mode |
+| Highlight, shadow | `HighlightTone`, `ShadowTone` | steps of 0.5 | Stored inverted and ×16 (−64 = +4); to be confirmed on X-T5 files |
+| Color | `Saturation` | steps | Same tag as the B&W sims |
+| Sharpness | `Sharpness` | steps | Non-linear codes (0x82 = −1, 0x84 = +1) |
+| Noise reduction | `NoiseReduction` (0x100e) | low weight | Nearly every recipe uses −4 |
+| Clarity | `Clarity` | steps | Stored ×1000 |
+| Grain | `GrainEffectRoughness`, `GrainEffectSize` | category | Off / Weak / Strong; Small / Large |
+| Color Chrome Effect, FX Blue | `ColorChromeEffect`, `ColorChromeFXBlue` | category | Off / Weak / Strong |
+| Dynamic range | `DynamicRangeSetting`, `DevelopmentDynamicRange` | category | With DR-Auto the actual DR changes per shot, so only "Auto" is compared. A fixed DR is ignored when the ISO was too low for it |
+| D-Range Priority | `DRangePriority*` | category | |
+| Monochromatic colour | `BWAdjustment`, `BWMagentaGreen` | steps | B&W recipes only |
+| ISO, exposure compensation | | ignored | They change per shot |
+
+A setting the recipe doesn't specify is not compared. A recipe that lists alternatives ("FX Blue Weak or Off") accepts any of them.
+
+## Score
+
+The score is the sum of the differences between the photo and a recipe:
+
+- Numeric settings: 1 point per step. Highlight and shadow: 1 point per half step. Example: Clarity 0 vs −2 = 2 points.
+- Category mismatch (grain, Color Chrome, FX Blue, DR, D-Range Priority): 1 point.
+- White balance mode: a flat 2 points, and the WB shift is then not compared, because switching WB mode in the field also swaps in that mode's shift. Switching between Auto, Auto White Priority and Auto Ambience Priority costs 1 point.
+- Noise reduction: 0.5 points.
+
+## Result
+
+- **Exact**: the film simulation matches and the score is 0.
+- **Partial (≈)**: the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The Description lists what differs, e.g. `differs: WB Auto (recipe Daylight +4R/−5B)`.
+- **No match**: tie, or too far off. The Title is just the film simulation; the Description still lists the settings.
+- Several exact matches (recipes with identical settings): all names, `A / B`.
+
+The threshold and weights live in a config file, so they can be tuned on real shots without a new release. So "recipe loaded, white balance switched for the scene, everything else identical" is still a partial match.
+
+## Verification plan
+
+1. Scrape report: the recipes in use must parse exactly as published.
+2. One reference shot per recipe in use: each must come out as an exact match. This also confirms how ExifTool encodes WB mode, WB shift and half-step tones on the X-T5.
+3. Dry run over a real shooting day; review the CSV and tune the threshold.
+4. Real run on a copy of one folder, checked in FastRawViewer and Apple Photos, then everything.

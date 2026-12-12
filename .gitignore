@@ -1,0 +1,56 @@
+# ── Go: build artifacts ──────────────────────────────────────────
+*.exe
+*.out
+*.test
+*.go.bak
+bin/
+dist/
+/fujitag
+/fujitag-*
+/main
+
+# ── Go: profiling, coverage & tooling ────────────────────────────
+vendor/
+/*.prof
+coverage.*
+cover.out
+
+# ── Secrets ──────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── IDE & editor ─────────────────────────────────────────────────
+.idea/
+.vscode/*.code-workspace
+*.sublime-project
+*.sublime-workspace
+
+# ── OS ───────────────────────────────────────────────────────────
+.DS_Store
+._*
+*.swp
+
+# ── AI tool state ────────────────────────────────────────────────
+.gemini/*
+.claude/settings.local.json
+
+# ── fujitag output and caches (personal; not for publishing) ─────
+# Scraped recipes and saved Fuji X Weekly pages are for personal use only.
+# Test pages live in internal/*/testdata and ARE committed.
+/.cache/
+/recipes.json
+/scrape-report.md
+/*.csv
+/*.log
+/tmp/
+
+# ── Photos and sidecars that end up in the repo by accident ──────
+*.RAF
+*.raf
+*.HEIC
+*.heic
+*.HIF
+*.xmp
+/*.JPG
+/*.jpg

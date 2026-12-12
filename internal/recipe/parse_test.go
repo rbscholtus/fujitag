@@ -1,0 +1,191 @@
+package recipe
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// kodakGold is the settings block of Fuji X Weekly's "Kodak Gold 200 —
+// Fujifilm X-T5 (X-Trans V)" article, as it reads on the page (2026-12),
+// with some article text around it.
+const kodakGold = `Kodak introduced Gold in 1986.
+Sunny Wall – Phoenix, AZ – Fujifilm X-T5
+
+Film Simulation: Classic Chrome
+Grain Effect: Strong, Small
+Color Chrome Effect: Weak
+Color Chrome FX Blue: Off
+White Balance: Daylight, +4 Red & -5 Blue
+Dynamic Range: DR400
+Highlight: -1.5
+Shadow: +0.5
+Color: +3
+Sharpness: -2
+High ISO NR: -4
+Clarity: -2
+ISO: Auto, up to ISO 6400
+Exposure Compensation: +2/3 to +1 (typically)
+
+Example photographs, all camera-made JPEGs.
+Clarity: I like to set this to 0 when I'm in a hurry.`
+
+func TestParseKodakGold(t *testing.T) {
+	blocks := ParseLines(strings.Split(kodakGold, "\n"))
+	if len(blocks) != 1 {
+		t.Fatalf("got %d blocks, want 1", len(blocks))
+	}
+	got := blocks[0].Recipe
+	want := &Recipe{
+		FilmSimulation:    []string{"Classic Chrome"},
+		DynamicRange:      []string{"400"},
+		GrainRoughness:    []string{"Strong"},
+		GrainSize:         []string{"Small"},
+		ColorChromeEffect: []string{"Weak"},
+		ColorChromeFXBlue: []string{"Off"},
+		WhiteBalance:      []string{WhiteBalanceDaylight},
+		WBShiftRed:        []int{4},
+		WBShiftBlue:       []int{-5},
+		Highlight:         []float64{-1.5},
+		Shadow:            []float64{0.5},
+		Color:             []int{3},
+		Sharpness:         []int{-2},
+		NoiseReduction:    []int{-4},
+		Clarity:           []int{-2},
+		ISO:               "Auto, up to ISO 6400",
+		Exposure:          "+2/3 to +1 (typically)",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("recipe mismatch\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestParseVariants(t *testing.T) {
+	tests := []struct {
+		line  string
+		check func(r *Recipe) bool
+	}{
+		{"Film Simulation: Acros + R", func(r *Recipe) bool { return eq(r.FilmSimulation, "Acros+R") }},
+		{"Film Simulation: Monochrome (Yellow Filter)", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome") }},
+		{"Film Simulation: Monochrome+Ye", func(r *Recipe) bool { return eq(r.FilmSimulation, "Monochrome+Ye") }},
+		{"Film Simulation: PRO Neg. Std", func(r *Recipe) bool { return eq(r.FilmSimulation, "Pro Neg. Std") }},
+		{"Film Simulation: Nostalgic Neg.", func(r *Recipe) bool { return eq(r.FilmSimulation, "Nostalgic Neg.") }},
+		{"Film Simulation: Eterna Bleach Bypass", func(r *Recipe) bool { return eq(r.FilmSimulation, "Eterna Bleach Bypass") }},
+		{"Dynamic Range: DR-Auto", func(r *Recipe) bool { return eq(r.DynamicRange, "Auto") }},
+		{"Dynamic Range: DR200", func(r *Recipe) bool { return eq(r.DynamicRange, "200") }},
+		{"Dynamic Range: D-Range Priority Strong", func(r *Recipe) bool {
+			return r.DynamicRange == nil && eq(r.DRangePriority, "Strong")
+		}},
+		{"D-Range Priority: Auto", func(r *Recipe) bool { return eq(r.DRangePriority, "Auto") }},
+		{"Grain Effect: Weak, Large", func(r *Recipe) bool {
+			return eq(r.GrainRoughness, "Weak") && eq(r.GrainSize, "Large")
+		}},
+		{"Grain Effect: Off", func(r *Recipe) bool { return eq(r.GrainRoughness, "Off") && r.GrainSize == nil }},
+		{"Color Chrome FX Blue: Weak (or Off)", func(r *Recipe) bool { return eq(r.ColorChromeFXBlue, "Weak", "Off") }},
+		{"White Balance: Auto, +2 Red & −4 Blue", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceAuto) && r.WBShiftRed[0] == 2 && r.WBShiftBlue[0] == -4
+		}},
+		{"White Balance: Auto White Priority, -3 Red & -1 Blue", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceAutoWhitePriority) && r.WBShiftRed[0] == -3 && r.WBShiftBlue[0] == -1
+		}},
+		{"White Balance: AWB Ambience Priority, +3 Red & -5 Blue", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceAutoAmbience)
+		}},
+		{"White Balance: Fluorescent 3, -6 Red & -4 Blue", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceFluorescent3) && r.WBShiftRed[0] == -6
+		}},
+		{"White Balance: 5900K, -1 Red & +4 Blue", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceKelvin) && r.Kelvin[0] == 5900 && r.WBShiftBlue[0] == 4
+		}},
+		{"White Balance: Shade", func(r *Recipe) bool {
+			return eq(r.WhiteBalance, WhiteBalanceShade) && r.WBShiftRed[0] == 0 && r.WBShiftBlue[0] == 0
+		}},
+		{"White Balance: Daylight, R +2 B -4", func(r *Recipe) bool {
+			return r.WBShiftRed[0] == 2 && r.WBShiftBlue[0] == -4
+		}},
+		{"Highlight: −1", func(r *Recipe) bool { return r.Highlight[0] == -1 }},
+		{"Shadow: +2 (or +1.5)", func(r *Recipe) bool { return reflect.DeepEqual(r.Shadow, []float64{2, 1.5}) }},
+		{"Tone Curve: -1H & +1S", func(r *Recipe) bool { return r.Highlight[0] == -1 && r.Shadow[0] == 1 }},
+		{"Monochromatic Color: WC +2 & MG -1", func(r *Recipe) bool {
+			return r.MonoWarmCool[0] == 2 && r.MonoMagentaGreen[0] == -1
+		}},
+		{"Sharpening: +1", func(r *Recipe) bool { return r.Sharpness[0] == 1 }},
+		{"Noise Reduction: -4", func(r *Recipe) bool { return r.NoiseReduction[0] == -4 }},
+	}
+	for _, tt := range tests {
+		r := &Recipe{}
+		k, val := splitLabel(normalizeSpace(tt.line))
+		if k == keyNone {
+			t.Errorf("%q: label not recognised", tt.line)
+			continue
+		}
+		apply(r, k, val, tt.line)
+		if len(r.Unparsed) > 0 || !tt.check(r) {
+			t.Errorf("%q: got %+v", tt.line, r)
+		}
+	}
+}
+
+func TestParseUnparsed(t *testing.T) {
+	r := &Recipe{}
+	k, val := splitLabel("White Balance: whatever suits the light")
+	apply(r, k, val, "White Balance: whatever suits the light")
+	if len(r.Unparsed) != 1 {
+		t.Errorf("Unparsed = %v, want the line", r.Unparsed)
+	}
+}
+
+// Older articles put several recipes on one page, each with a heading and a
+// bare film simulation line instead of "Film Simulation: ...".
+func TestParseMultiRecipePage(t *testing.T) {
+	page := `There are seven versions of this recipe.
+
+Fujicolor Pro 160NS Pulled -1
+
+PRO Neg. Hi
+Dynamic Range: DR400
+Highlight: -2
+Shadow: -1
+Color: -1
+Sharpness: -1
+Clarity: -3
+
+Orange Flower – Farmington, UT – Fujifilm X-T30
+
+Fujicolor Pro 160NS Pulled -2
+
+PRO Neg. Hi
+Dynamic Range: DR400
+Highlight: -2
+Shadow: -2
+Color: -2
+Sharpness: -1
+Clarity: -3`
+	blocks := ParseLines(strings.Split(page, "\n"))
+	if len(blocks) != 2 {
+		t.Fatalf("got %d blocks, want 2", len(blocks))
+	}
+	for i, wantHeading := range []string{"Fujicolor Pro 160NS Pulled -1", "Fujicolor Pro 160NS Pulled -2"} {
+		b := blocks[i]
+		if b.Heading != wantHeading {
+			t.Errorf("block %d heading = %q, want %q", i, b.Heading, wantHeading)
+		}
+		if !eq(b.Recipe.FilmSimulation, "Pro Neg. Hi") {
+			t.Errorf("block %d film simulation = %v", i, b.Recipe.FilmSimulation)
+		}
+	}
+	if blocks[1].Recipe.Shadow[0] != -2 {
+		t.Errorf("second block shadow = %v", blocks[1].Recipe.Shadow)
+	}
+}
+
+func TestParseIgnoresStrayLines(t *testing.T) {
+	text := "Clarity: I set it to 0.\nColor: the reds are lovely.\nSharpness: -1"
+	if blocks := ParseLines(strings.Split(text, "\n")); len(blocks) != 0 {
+		t.Errorf("got %d blocks from prose, want 0", len(blocks))
+	}
+}
+
+func eq(got []string, want ...string) bool {
+	return reflect.DeepEqual(got, want)
+}
