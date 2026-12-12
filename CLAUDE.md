@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and adds it to the description of JPEG/HEIF files (or their own sidecars). Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md) and [docs/recipes.md](docs/recipes.md). Don't repeat their content here.
+fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and adds it to the description of JPEG/HEIF files (or their own sidecars). Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md), [docs/recipes.md](docs/recipes.md) and [docs/decisions.md](docs/decisions.md). Don't repeat their content here.
 
 ## Keep the docs current
 
@@ -14,6 +14,7 @@ The project is pre-release: the docs describe what the code does **now**, plus t
 | Output field, file type, write mode, app compatibility learnt | `docs/requirements.md` |
 | Phase done or started | README status table and `docs/requirements.md` phases |
 | Another tool worth knowing about | README "Existing tools" |
+| A design decision made or changed (with the user) | `docs/decisions.md`: the decision, why, alternatives, what it replaced |
 
 ## Be polite to Fuji X Weekly
 

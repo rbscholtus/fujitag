@@ -1,6 +1,6 @@
 # Requirements
 
-What fujitag must do, and why it writes metadata where it does. The matching rules are in [matching.md](matching.md); how to run it is in [usage.md](usage.md).
+What fujitag must do, and why it writes metadata where it does. The matching rules are in [matching.md](matching.md); how to run it is in [usage.md](usage.md); the reasoning behind the main choices, with the alternatives considered, is in [decisions.md](decisions.md).
 
 ## Goal
 
@@ -24,10 +24,10 @@ The camera records every recipe setting in the Fujifilm MakerNote, but not the n
 |---|---|---|---|
 | JPEG | `.JPG`, `.JPEG` | yes | yes |
 | HEIF | `.HIF` (what Fujifilm cameras write), `.HEIC`, `.HEIF` | yes | yes (XMP only; HEIF has no IPTC) |
-| Fujifilm RAW | `.RAF` | yes, for `-dry-run` reports | **no**: never written to, and no sidecar |
+| Fujifilm RAW | `.RAF` | yes; a RAW+JPEG pair is matched once, on the JPEG | in its shared sidecar `DSCF1234.xmp` only; the RAF file is never written |
 
 - R1. Read the recipe settings with ExifTool (`exiftool -j -n`), in one pass over the folder tree.
-- R2. Never write to a RAF file, and never create or change a sidecar that applies to one.
+- R2. Never write to (or delete) a RAF file. The shared sidecar `DSCF1234.xmp` may hold the recipe, but is only created when the RAF, JPEG or HEIF it belongs to exists.
 - R3. Skip macOS `._*` files and hidden folders, which external drives collect.
 
 ## Where to record it: the options compared
@@ -89,13 +89,13 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 
 ## Which apps read what
 
-Based on the apps' documentation and user reports; to be checked on the Mac before release.
+Based on the apps' documentation and user reports, and checked on a Mac with X-T5 files where it says *checked*.
 
-| App | Embedded in JPEG | Embedded in HEIF | JPEG sidecar | Shows |
+| App | Embedded in JPEG | Embedded in HEIF | Sidecar `DSCF1234.xmp` | Shows |
 |---|---|---|---|---|
-| **FastRawViewer** | yes; uses the newer of embedded and sidecar (by `xmp:MetadataDate`) | only with *Preferences → XMP → Use XMP for HEIC/HEIF files* | yes | Description (XMP panel, Filmstrip tooltip). Seen on X-T5 files: when it shows a RAW+JPEG pair as one item, it shows the RAF and its sidecar, so fujitag's line (in the JPG) isn't visible; open the JPGs to see it |
-| **Apple Photos** | yes, **at import only** | yes, at import | no | Caption and Keywords in the Info window only. Under the thumbnails it can show only the Title (*View → Metadata → Titles*), so use `-field title` to see the recipe in the grid |
-| **Finder Get Info / Spotlight** | yes | yes | no | Description and Keywords in Get Info (the same text twice when both are written); not in Gallery view by default. Nothing for the RAF, as intended |
+| **FastRawViewer** | yes; uses the newer of embedded and sidecar (by `xmp:MetadataDate`) | only with *Preferences → XMP → Use XMP for HEIC/HEIF files* | yes, with the `DSCF1234.xmp` naming scheme | Title and Description (XMP panel, Filmstrip tooltip). *Checked*: a RAW+JPEG pair shown as one item uses the RAF and its sidecar `DSCF1234.xmp`, which is why `-write both` (the default) also writes that sidecar |
+| **Apple Photos** | yes, **at import only** | yes, at import | no | *Checked*: the Title under the thumbnails (*View → Metadata → Titles*), which is why the recipe is the title; Caption and Keywords in the Info window |
+| **Finder Get Info / Spotlight** | yes | yes | no | *Checked*: Description and Keywords in Get Info. Gallery view shows neither and can't be set to (it shows only Finder Tags, which fujitag doesn't use). Writing keeps the file's Modified date |
 | **Lightroom Classic** | yes | yes (older versions used sidecars) | no (sidecars for raw files only) | Caption, Keywords |
 | **digiKam** | yes | yes (with its ExifTool backend) | yes (`.JPG.xmp` naming) | Caption, Tags |
 
@@ -107,5 +107,5 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 |---|---|---|
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, `-dry-run` CSV; checked on reference shots | done |
-| C | Writing the chosen fields (description, title, keywords) and fujitag fields, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | in progress: built and tested with ExifTool; to be checked in the apps |
+| C | Writing title, description and keywords and the fujitag fields, in the JPEG/HEIF and the shared sidecar, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | in progress: built and tested; being checked in the apps |
 | D | Apple Photos: update photos already in the library through `osxphotos` | later |

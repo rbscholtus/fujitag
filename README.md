@@ -14,6 +14,7 @@ By default it writes into the JPEG and HEIF (`.HIF`) files, where Apple Photos, 
 
 - [Requirements](docs/requirements.md): what it does, file types, where to record the recipe (options compared), which apps read what.
 - [Matching](docs/matching.md): which settings are compared and what counts as an exact or partial match.
+- [Decisions](docs/decisions.md): why it works the way it does, and the alternatives considered.
 - [Usage](docs/usage.md): install, commands, flags.
 - [Recipes](docs/recipes.md): how articles are parsed, the recipes.json format and vocabulary.
 

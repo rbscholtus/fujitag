@@ -1,0 +1,119 @@
+# Decisions
+
+The main design choices, why they were made, and what else was considered. The rules themselves are in [requirements.md](requirements.md) and [matching.md](matching.md); this file is the reasoning, for review and for discussing changes. Newest decisions first within each section. When a decision changes, edit its entry and note what it replaced.
+
+## What is recorded, and where
+
+### D1. The label means the camera's settings when the shot was taken (2026-12-13)
+
+**Decision.** A recipe label describes the settings the camera used for the shot, so it applies to the JPEG/HEIF and to the RAF of the same shot alike.
+
+**Why.** The RAF records the same settings as its JPEG in its MakerNote, and its embedded preview shows the film simulation look. A camera-converted JPEG (RAW conversion in the camera, new file number) carries its own settings and gets its own label; the RAF's preview keeps the original look. Tested on an X-T5: DSCF0144.RAF (Provia) converted to Reala Ace became DSCF0145.JPG, and the RAF's preview stayed Provia.
+
+**Replaces.** The first rule (2026-12-12) was "only processed images get a recipe": the RAF was left out because the look isn't applied to its raw data. In practice that left FastRawViewer, which shows a RAW+JPEG pair as the RAF, without the recipe.
+
+### D2. Never write into a RAF file (2026-12-13)
+
+**Decision.** RAF files are read but never modified or deleted. A RAF gets the recipe in a sidecar.
+
+**Why.** Original raw files stay byte-for-byte untouched; backups don't re-copy 40–80 MB per photo; Lightroom and most raw editors ignore text embedded in a RAF and read the sidecar anyway; a bug can damage a small text file, not an original.
+
+**Considered.** Writing into the RAF (ExifTool can): the label would travel with the file, which suits RAF-only shooters, but the costs above outweigh that.
+
+### D3. One shared sidecar per shot: `DSCF1234.xmp` (2026-12-13)
+
+**Decision.** The sidecar is `DSCF1234.xmp`, shared by the RAF and the JPEG/HEIF of a shot. `DSCF1234.JPG.xmp` is no longer used, only cleaned up.
+
+**Why.** With D1 the label is the same for both files. FastRawViewer and Lightroom use `DSCF1234.xmp` for a RAW+JPEG pair; Apple Photos and Finder ignore sidecars; Lightroom doesn't read sidecars for JPEGs. A per-JPEG sidecar adds a file without being shown anywhere. Camera conversions get a new number, so they never share a sidecar with their RAF.
+
+**Replaces.** Earlier, `DSCF1234.JPG.xmp` was the only allowed sidecar, to keep the recipe off the RAF (the old D1).
+
+### D4. Where: `-write both` by default, `jpeg` or `sidecar` as options (2026-12-13)
+
+**Decision.**
+
+| `-write` | JPEG/HEIF | RAF |
+|---|---|---|
+| `both` (default) | in the file | `DSCF1234.xmp`, only when there is a RAF |
+| `jpeg` | in the file | nothing; fujitag's parts removed from `DSCF1234.xmp` |
+| `sidecar` | not touched | `DSCF1234.xmp`, also for a JPEG without a RAF |
+
+**Why.** The JPEG/HEIF must carry it inside, because Apple Photos and Finder read only that, and it travels with copies and exports. The sidecar is only needed for apps that show the RAF (FastRawViewer for pairs, Lightroom), so it's written only when there is a RAF. Switching modes moves the information: see D8.
+
+**Replaces.** `-write embedded` (default) and `-write sidecar` (`.JPG.xmp`), 2026-12-12.
+
+### D5. Which fields: title, description and keywords by default (2026-12-13)
+
+**Decision.**
+
+- **Title**: `Kodak Gold 200 (Classic Chrome)`, `≈ Kodak Gold 200 (Classic Chrome)`, or just the film simulation (`Sepia`).
+- **Description**: the abbreviated settings (`Settings: Classic Chrome · DR400 · H -1.5 S +0.5 · …`), plus `Differs: DR800 (recipe DR400)` for a partial match.
+- **Keywords**: `Recipe: Kodak Gold 200` and `Film Sim: Classic Chrome` (also as `Recipe|…`, `Film Sim|…` hierarchical keywords).
+
+Any of the three can be left out with `-field`.
+
+**Why.** Checked on a Mac: Apple Photos can show only the title under its thumbnails (caption and keywords only in the Info window); FastRawViewer shows title and description; Finder Get Info shows description and keywords. So the recipe goes where it's seen at a glance, and the settings, which are longer, go in the description. Keywords make smart albums and search work. Since the recipe is now the title, the partial match's differences moved into the description.
+
+**Considered.** Recipe in the description (the first default, 2026-12-12): invisible in the Photos grid. Finder Tags, the only text Finder's Gallery view shows: not used, because every recipe would become a sidebar tag, exFAT drives get `._` files, and the tags don't reach Photos or other computers.
+
+### D6. Never overwrite what the user wrote (2026-12-12)
+
+**Decision.** fujitag only adds, replaces or removes its own, recognisable parts: description lines starting with `Settings:` or `Differs:` (and `Recipe:`, `Film Sim:`, `Film Simulation:` from earlier versions), keywords with its prefixes, a title it wrote itself (known from the `fujitag:` fields, or by its form), and the `fujitag:` fields. A title the user typed is kept unless `-force` is given; the recipe is then still in the keywords.
+
+### D7. fujitag's own XMP fields (2026-12-12)
+
+**Decision.** The exact result goes into `fujitag:` XMP fields (namespace `https://github.com/rbscholtus/fujitag/ns/1.0/`): film simulation, recipe, variant, match, score, differences, recipe URL, the full settings and the fujitag version. On by default; `-no-fujitag-fields` skips them.
+
+**Why.** No other app writes there, so they're a safe, machine-readable record: a later run knows what it wrote, and the full settings allow re-matching without decoding the camera data again. `fujitag:Settings` is in Fuji X Weekly's article form, which fujitag's own parser reads back.
+
+### D8. One place at a time; empty sidecars are deleted (2026-12-13)
+
+**Decision.** fujitag removes its own information from the places and fields it isn't writing to (other mode, fields not chosen, old `.JPG.xmp` sidecars, the old script's title), so a photo never carries two versions that disagree. A sidecar with nothing else left in it (only ExifTool's toolkit note and dates) is deleted; one with a rating, label or keyword of the user's stays. Only `.xmp` files are ever deleted. `-no-cleanup` turns this off.
+
+**Replaces.** Sidecars were never deleted (2026-12-12), which left empty files behind after switching modes.
+
+### D9. Keep the file's Modified date (2026-12-13)
+
+**Decision.** Writing keeps the file's modified date (ExifTool `-P`), and sets `xmp:MetadataDate` so apps that compare embedded and sidecar metadata see the newer one.
+
+**Why.** Finder sorting by date and the shooting order stay intact; only text was added, not the picture. **Against:** a sync or backup tool that compares only dates could skip a changed file; rare, because the file size changes too and macOS still updates the change time. A flag to update the date can be added if a tool misses changes.
+
+### D10. Abbreviated settings in the description, full settings in `fujitag:Settings` (2026-12-13)
+
+**Decision.** Chosen by constants in `internal/tag/output.go` (`DescriptionSettingsStyle`, `SettingsFieldStyle`), not by flags.
+
+**Why.** The abbreviated form is much easier to read in an Info window; the full form is parseable. Few users would change this, so it isn't worth a flag.
+
+### D11. "Film Sim" rather than "Film Simulation" (2026-12-13)
+
+Shorter in titles and keywords; the old form is still recognised and replaced.
+
+## Matching
+
+### D12. A RAW+JPEG pair is matched once (2026-12-13)
+
+The pair is matched on the JPEG/HEIF (their settings are identical; checked on 45 X-T5 pairs), and both files get the same result. A RAF without a JPEG is matched from its own settings.
+
+### D13. X-Trans IV recipes on X-Trans V cameras (2026-12-13)
+
+**Decision.** For a photo from an X-Trans V camera, an X-Trans IV recipe using Classic Chrome, Classic Negative, Eterna or Eterna Bleach Bypass also matches with Color Chrome FX Blue one step lower (Strong → Weak, Weak → Off). Both the published and the adapted settings give an exact match. Not applied when the recipe has its own X-Trans V version. The variant is recorded as `X-Trans IV, adapted for X-Trans V`.
+
+**Why.** Fuji X Weekly advises exactly this adaptation on its X-Trans V recipe page and in several articles, because blue renders deeper on X-Trans V with those film simulations. Users set up their custom settings that way (e.g. NPS 160 Pulled on an X-T5).
+
+**Considered.** Treating an unadapted X-Trans IV recipe on an X-T5 as only partial: rejected, because the settings are exactly the published recipe; the label is about settings, not the resulting colours.
+
+### D14. HDR shots count DR as a normal difference (2026-12-13)
+
+HDR mode records DR800, which no recipe uses, so an HDR shot is at best a partial match (1 point). The dry-run note says it was HDR.
+
+### D15. The film simulation must match; near misses are only noted (2026-12-12)
+
+A photo with all of a recipe's settings but another film simulation (e.g. a C slot used after changing the film simulation in the Q menu) gets no recipe. The dry-run CSV notes the near miss so it can be spotted; it is never written to the photo.
+
+## Recipe list
+
+### D16. Scrape Fuji X Weekly for personal use only (2026-12-12)
+
+The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweekly.com, politely (few requests, 3 s apart, cached), and stays on the user's machine. Scraped pages and `recipes.json` are never committed or published. Recipes published for several sensors are stored once, with a variant per sensor.
+
+**Considered.** Reading the Fuji X Weekly app's data or publishing a shared recipe database: rejected, as that content isn't ours to redistribute.
