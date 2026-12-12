@@ -59,6 +59,27 @@ fujitag parse .cache/fujixweekly/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans
 fujitag parse -lines FILE.html    # the text lines the parser sees
 ```
 
+## fujitag match
+
+Finds the recipe each JPEG/HEIF photo was taken with. For now only as a dry run: it writes a CSV and changes nothing. Folders are searched recursively (hidden folders skipped); RAF files are never tagged, as the camera's look isn't applied to them.
+
+```sh
+fujitag match -dry-run -out matches.csv ~/Pictures/2026-12-12
+fujitag match -dry-run -from-json photos.json    # tags already saved with exiftool -j -n -G1
+```
+
+| Flag | Default | |
+|---|---|---|
+| `-dry-run` | | required until phase C: report only |
+| `-recipes` | `recipes.json` | made by `fujitag scrape` |
+| `-out` | `-` (standard output) | CSV file |
+| `-exiftool` | `exiftool` | ExifTool command |
+| `-from-json` | | read ExifTool JSON instead of running ExifTool |
+| `-threshold` | `2` | highest score that still counts as a partial match |
+| `-gap` | `1` | how far the next best recipe must be behind for a partial match |
+
+The CSV has one row per photo: `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant` (its sensors), `score`, `description` (the line phase C will write), `note` and `settings`. The note says when a photo was taken in HDR mode, when the recipe doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. A summary (`19 exact, 2 partial, 24 without recipe`) goes to standard error.
+
 ## fujitag version
 
 Prints the version.

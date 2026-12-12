@@ -44,3 +44,27 @@ func TestUsageListsCommands(t *testing.T) {
 		}
 	}
 }
+
+func TestRunMatchDryRun(t *testing.T) {
+	var out, errOut bytes.Buffer
+	err := run(context.Background(), []string{"match", "-dry-run",
+		"-recipes", "testdata/recipes.json", "-from-json", "testdata/photos.json"}, &out, &errOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csv := out.String()
+	for _, want := range []string{
+		"DSCF0001.JPG,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,Recipe: Kodak Gold 200 (Classic Chrome)",
+		"DSCF0002.JPG,X-T5,Velvia,none,,,,Film Simulation: Velvia",
+	} {
+		if !strings.Contains(csv, want) {
+			t.Errorf("CSV lacks %q:\n%s", want, csv)
+		}
+	}
+	if strings.Contains(csv, ".RAF") {
+		t.Error("RAF files must not be listed")
+	}
+	if err := run(context.Background(), []string{"match", "-recipes", "testdata/recipes.json", "-from-json", "testdata/photos.json"}, &out, &errOut); err == nil {
+		t.Error("want an error without -dry-run")
+	}
+}

@@ -1,0 +1,14 @@
+[{
+  "SourceFile": "DSCF0001.JPG", "IFD0:Model": "X-T5",
+  "FujiFilm:FilmMode": 1536, "FujiFilm:Saturation": 192,
+  "FujiFilm:HighlightTone": 24, "FujiFilm:ShadowTone": -8,
+  "FujiFilm:Sharpness": 2, "FujiFilm:NoiseReduction": 736, "FujiFilm:Clarity": -2000,
+  "FujiFilm:GrainEffectRoughness": 64, "FujiFilm:GrainEffectSize": 16,
+  "FujiFilm:ColorChromeEffect": 32, "FujiFilm:ColorChromeFXBlue": 0,
+  "FujiFilm:WhiteBalance": 256, "ExifIFD:WhiteBalance": 0, "FujiFilm:WhiteBalanceFineTune": "80 -100",
+  "FujiFilm:DynamicRangeSetting": 1, "FujiFilm:DevelopmentDynamicRange": 400, "FujiFilm:PictureMode": 256
+},{
+  "SourceFile": "DSCF0001.RAF", "IFD0:Model": "X-T5", "FujiFilm:FilmMode": 1536
+},{
+  "SourceFile": "DSCF0002.JPG", "IFD0:Model": "X-T5", "FujiFilm:FilmMode": 512, "FujiFilm:Saturation": 0
+}]

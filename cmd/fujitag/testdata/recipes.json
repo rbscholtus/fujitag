@@ -1,0 +1,29 @@
+{
+  "generated": "2026-12-12T00:00:00Z",
+  "listings": [],
+  "recipes": [
+    {
+      "name": "Kodak Gold 200",
+      "variants": [
+        {
+          "sensors": ["X-Trans V"],
+          "film_simulation": ["Classic Chrome"],
+          "dynamic_range": ["400"],
+          "grain_roughness": ["Strong"],
+          "grain_size": ["Small"],
+          "color_chrome_effect": ["Weak"],
+          "color_chrome_fx_blue": ["Off"],
+          "white_balance": ["Daylight"],
+          "wb_shift_red": [4],
+          "wb_shift_blue": [-5],
+          "highlight": [-1.5],
+          "shadow": [0.5],
+          "color": [3],
+          "sharpness": [-2],
+          "noise_reduction": [-4],
+          "clarity": [-2]
+        }
+      ]
+    }
+  ]
+}

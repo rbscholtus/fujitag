@@ -23,9 +23,9 @@ Pre-release.
 
 | Phase | | Status |
 |---|---|---|
-| A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done; to be checked against the real site |
-| B | Settings decoder, matcher, dry-run CSV | next |
-| C | Writing the description, keywords and fujitag fields | |
+| A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
+| B | Settings decoder, matcher, dry-run CSV | done; tuning on more shots |
+| C | Writing the description, keywords and fujitag fields | next |
 | D | Apple Photos library updates through `osxphotos` | later |
 
 ## Quick start
@@ -35,6 +35,7 @@ brew install exiftool
 xattr -d com.apple.quarantine fujitag     # once, after downloading a release
 fujitag scrape --limit 3                  # try a few articles
 fujitag scrape                            # build recipes.json + scrape-report.md
+fujitag match -dry-run -out matches.csv ~/Pictures/2026-12-12   # which recipe each photo used
 ```
 
 ## Existing tools

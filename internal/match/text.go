@@ -1,0 +1,136 @@
+package match
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/rbscholtus/fujitag/internal/photo"
+	"github.com/rbscholtus/fujitag/internal/recipe"
+)
+
+// Description is the line fujitag writes to the photo's description, e.g.
+// "Recipe: Kodak Gold 200 (Classic Chrome)". See docs/requirements.md R8.
+func Description(res Result, sh *photo.Shot) string {
+	sim := first(sh.FilmSimulation)
+	switch res.Kind {
+	case Exact:
+		names := make([]string, len(res.Matches))
+		for i, c := range res.Matches {
+			names[i] = c.Recipe.Name
+		}
+		return fmt.Sprintf("Recipe: %s (%s)", strings.Join(names, " / "), sim)
+	case Partial:
+		c := res.Matches[0]
+		line := fmt.Sprintf("Recipe: ≈ %s (%s)", c.Recipe.Name, sim)
+		if len(c.Diffs) > 0 {
+			line += ", differs: " + strings.Join(c.Diffs, ", ")
+		}
+		return line
+	case None:
+		return "Film Simulation: " + sim
+	default:
+		return "Film Simulation: " + sim
+	}
+}
+
+// Note explains a result for a dry run: HDR shots, sparse recipes and near
+// misses. Never written to the photo.
+func Note(res Result, sh *photo.Shot) string {
+	var notes []string
+	if sh.HDR {
+		notes = append(notes, "HDR (the camera sets DR)")
+	}
+	if len(res.Matches) > 0 && res.Matches[0].Sparse {
+		notes = append(notes, "the recipe doesn't specify every setting this camera has")
+	}
+	if n := res.NearMiss; n != nil {
+		diffs := append([]string{"film simulation (recipe " + strings.Join(n.Variant.FilmSimulation, " or ") + ")"}, n.Diffs...)
+		notes = append(notes, fmt.Sprintf("close to %s except: %s", n.Recipe.Name, strings.Join(diffs, ", ")))
+	}
+	return strings.Join(notes, "; ")
+}
+
+// SettingsText is the photo's settings in the form Fuji X Weekly articles use,
+// one "Label: value" per setting joined with "; ", as written to the
+// fujitag:Settings field. recipe.ParseLines reads it back.
+//
+//	Film Simulation: Classic Chrome; Dynamic Range: DR400; Highlight: -1.5; ...
+func SettingsText(s *recipe.Settings) string {
+	var parts []string
+	add := func(label, value string) { parts = append(parts, label+": "+value) }
+	add("Film Simulation", first(s.FilmSimulation))
+	if len(s.DRangePriority) > 0 && s.DRangePriority[0] != "Off" {
+		add("D-Range Priority", s.DRangePriority[0])
+	} else if len(s.DynamicRange) > 0 {
+		add("Dynamic Range", drText(s.DynamicRange[0]))
+	}
+	if len(s.GrainRoughness) > 0 {
+		g := s.GrainRoughness[0]
+		if len(s.GrainSize) > 0 {
+			g += ", " + s.GrainSize[0]
+		}
+		add("Grain Effect", g)
+	}
+	if len(s.ColorChromeEffect) > 0 {
+		add("Color Chrome Effect", s.ColorChromeEffect[0])
+	}
+	if len(s.ColorChromeFXBlue) > 0 {
+		add("Color Chrome FX Blue", s.ColorChromeFXBlue[0])
+	}
+	if len(s.WhiteBalance) > 0 {
+		add("White Balance", wbArticle(s))
+	}
+	floats := []struct {
+		label string
+		v     []float64
+	}{{"Highlight", s.Highlight}, {"Shadow", s.Shadow}}
+	for _, f := range floats {
+		if len(f.v) > 0 {
+			add(f.label, signedF(f.v[0]))
+		}
+	}
+	ints := []struct {
+		label string
+		v     []int
+	}{
+		{"Color", s.Color}, {"Sharpness", s.Sharpness}, {"High ISO NR", s.NoiseReduction}, {"Clarity", s.Clarity},
+	}
+	for _, i := range ints {
+		if len(i.v) > 0 {
+			add(i.label, signed(i.v[0]))
+		}
+	}
+	if len(s.MonoWarmCool) > 0 && len(s.MonoMagentaGreen) > 0 {
+		add("Monochromatic Color", fmt.Sprintf("WC %s & MG %s", signed(s.MonoWarmCool[0]), signed(s.MonoMagentaGreen[0])))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// wbArticle is a white balance as articles write it: "Daylight, +4 Red & -5
+// Blue", "5800K, +1 Red & -3 Blue".
+func wbArticle(s *recipe.Settings) string {
+	t := s.WhiteBalance[0]
+	if t == recipe.WhiteBalanceKelvin && len(s.Kelvin) > 0 {
+		t = fmt.Sprintf("%dK", s.Kelvin[0])
+	}
+	if len(s.WBShiftRed) > 0 && len(s.WBShiftBlue) > 0 {
+		t += fmt.Sprintf(", %s Red & %s Blue", signed(s.WBShiftRed[0]), signed(s.WBShiftBlue[0]))
+	}
+	return t
+}
+
+// wbText is "Daylight +4R -5B", "Kelvin 5800K +1R -3B" or, for a recipe
+// with alternatives, its first ones.
+func wbText(s recipe.Settings) string {
+	if len(s.WhiteBalance) == 0 {
+		return "?"
+	}
+	t := strings.Join(s.WhiteBalance, " or ")
+	if len(s.Kelvin) > 0 && s.WhiteBalance[0] == recipe.WhiteBalanceKelvin {
+		t += fmt.Sprintf(" %dK", s.Kelvin[0])
+	}
+	if len(s.WBShiftRed) > 0 && len(s.WBShiftBlue) > 0 {
+		t += fmt.Sprintf(" %sR %sB", signed(s.WBShiftRed[0]), signed(s.WBShiftBlue[0]))
+	}
+	return t
+}

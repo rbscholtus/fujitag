@@ -106,7 +106,7 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 
 | Phase | Delivers | Status |
 |---|---|---|
-| A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done; to be checked against the real site |
-| B | Settings decoder, matcher, `--dry-run` CSV; checked on reference shots | next |
-| C | Writing the chosen fields (description, title, keywords) and fujitag fields, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | |
+| A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
+| B | Settings decoder, matcher, `-dry-run` CSV; checked on reference shots | done; tuning on more shots |
+| C | Writing the chosen fields (description, title, keywords) and fujitag fields, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | next |
 | D | Apple Photos: update photos already in the library through `osxphotos` | later |
