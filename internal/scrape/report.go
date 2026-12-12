@@ -158,7 +158,17 @@ func (r *Result) Report() string {
 	for _, s := range sims {
 		p("| %s | %d |\n", s, counts[s])
 	}
+
+	p("\n## All recipes (%d)\n\n| Recipe | Film simulation | Source | Article |\n|---|---|---|---|\n", len(r.Recipes))
+	for _, rc := range r.Recipes {
+		p("| %s | %s | %s | <%s> |\n", cell(rc.Name), cell(strings.Join(rc.FilmSimulation, " / ")), rc.Source, rc.URL)
+	}
 	return b.String()
+}
+
+// cell escapes text for a Markdown table cell.
+func cell(s string) string {
+	return strings.ReplaceAll(s, "|", `\|`)
 }
 
 // Fingerprint is the recipe's settings without name, links and the

@@ -33,7 +33,7 @@ What it does:
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...). See [recipes.md](recipes.md).
 5. Writes `recipes.json` and `scrape-report.md`.
 
-Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings, and recipes with identical settings.
+Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings, recipes with identical settings, the number of recipes per film simulation, and a table of all recipes found (name, film simulation, source, article link).
 
 | Flag | Default | |
 |---|---|---|

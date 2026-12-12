@@ -166,7 +166,10 @@ func TestRun(t *testing.T) {
 	}
 
 	report := res.Report()
-	for _, want := range []string{"## Failed articles (1)", "## Articles with several recipes (1)", "Extra Gold = Kodak Gold 200"} {
+	for _, want := range []string{
+		"## Failed articles (1)", "## Articles with several recipes (1)", "Extra Gold = Kodak Gold 200",
+		"## All recipes (4)", "| Extra Gold | Classic Chrome | extra | <https://fujixweekly.com/2022/06/11/extra-page/> |",
+	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)
 		}
