@@ -36,7 +36,7 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 
 | | Ease of writing | Disk clutter | Apps that show it | Risk to hand-written metadata | Notes |
 |---|---|---|---|---|---|
-| **Sidecar (.xmp)** | Easy and safe: a separate small file; the photo is never touched | One extra file per photo | FastRawViewer, Lightroom (raw files only), digiKam. Ignored by Apple Photos and Finder | Low, but lost when the photo is renamed or moved without it | `DSCF1234.xmp` is shared by `DSCF1234.RAF` and `.JPG` in FastRawViewer and Lightroom, which is what makes a RAW+JPEG pair show the recipe there. Used for the RAF; `DSCF1234.JPG.xmp` for the JPEG in `-write sidecar` |
+| **Sidecar (.xmp)** | Easy and safe: a separate small file; the photo is never touched | One extra file per photo | FastRawViewer, Lightroom (raw files only), digiKam. Ignored by Apple Photos and Finder | Low, but lost when the photo is renamed or moved without it | `DSCF1234.xmp` is shared by `DSCF1234.RAF` and `.JPG` in FastRawViewer and Lightroom, which is what makes a RAW+JPEG pair show the recipe there. One shared sidecar per shot: the label applies to the JPEG and the RAF alike. `DSCF1234.JPG.xmp` isn't used (only cleaned up from earlier versions) |
 | **In the file (embedded)** | Easy with ExifTool; rewrites the JPEG/HEIF, keeping its modified date with `-P` (confirmed in Finder) | None | Apple Photos (at import), Finder, Lightroom, FastRawViewer, digiKam | Depends on the field (below) | Travels with the photo everywhere: copies, exports, uploads |
 | **Title field** | Easy | None | Widest; Photos shows it most prominently | **Highest**: the field people fill in themselves | Used for the recipe (default), but only written when empty or holding fujitag's own value |
 | **Description / Caption field** | Easy; our line must be merged with any existing text | None | Photos (Caption), Finder, Lightroom (Caption), FastRawViewer (XMP panel, 1–3 lines), digiKam | **High** if overwritten; **low** when fujitag only replaces its own line | Used for the settings (default) |
@@ -47,14 +47,14 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 ## Decisions
 
 - R4. **Default `-write both`**: into the JPEG/HEIF itself (what Apple Photos, Finder and Lightroom read), and, when there is a RAF, into its sidecar `DSCF1234.xmp` (what FastRawViewer reads for a RAW+JPEG pair, and Lightroom for the RAF). A RAF without a JPEG is matched on its own settings and gets only the sidecar.
-- R5. `-write jpeg`: only into the JPEG/HEIF. `-write sidecar`: only into sidecars, `DSCF1234.JPG.xmp` for the JPEG/HEIF and `DSCF1234.xmp` for the RAF; the photos themselves aren't touched. In no mode is a RAF file written, nor a `DSCF1234.xmp` created where there is no RAF.
+- R5. `-write jpeg`: only into the JPEG/HEIF. `-write sidecar`: only into the shared sidecar `DSCF1234.xmp`, for a RAW+JPEG pair, a JPEG alone and a RAF alone; the photos themselves aren't touched (FastRawViewer's *XMP files naming scheme* must be the `DSCF1234.xmp` one). In no mode is a RAF file written. `DSCF1234.xmp` is created only for a shot whose files exist, and in `-write both` only when there is a RAF.
 - R6. Writing into a file keeps its modification date (`exiftool -P`) and leaves no `_original` copies unless `-backup` is given.
 - R7. **Which fields**: `-field` takes one or more of `title`, `description` and `keywords`, comma-separated; the default is all three. This is separate from `-write`, which says *where*; every field can go in every place.
 - R7a. **One place at a time.** fujitag removes its own recipe information from the places it isn't writing to, so a photo never carries two versions that can disagree:
   - From the fields not chosen: switching from `-field title` to `-field description` removes fujitag's title.
-  - With `-write both`, it removes fujitag's parts from `DSCF1234.JPG.xmp`; with `-write jpeg`, also from `DSCF1234.xmp`; with `-write sidecar`, from inside the JPEG/HEIF.
+  - It always removes fujitag's parts from `DSCF1234.JPG.xmp` (no longer used); with `-write jpeg` also from `DSCF1234.xmp`; with `-write sidecar` from inside the JPEG/HEIF.
   - It also replaces or removes what the old `fuji-filmsim-to-xmp.command` script wrote: a Title in `DSCF1234.xmp` that is exactly a film simulation name, or a recipe title in the `Kodak Gold 200 · Classic Chrome` form. Nothing else.
-  - Only fujitag's own parts are removed. Other text, keywords, ratings and labels stay, and a sidecar file is never deleted, even if nothing of ours is left in it.
+  - Only fujitag's own parts are removed. Other text, keywords, ratings and labels stay. A sidecar with nothing else left in it (only ExifTool's toolkit note and dates) is deleted; photos and RAF files are never deleted.
   - `-no-cleanup` turns this off.
 
 ## Fields

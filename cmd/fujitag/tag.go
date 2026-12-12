@@ -35,7 +35,7 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	fset.StringVar(&f.recipes, "recipes", "recipes.json", "recipes file made by \"fujitag scrape\"")
 	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; write a CSV of the matches and the changes that would be made")
 	fset.StringVar(&f.out, "out", "", "CSV file to write (- for standard output; default - with -dry-run, none otherwise)")
-	fset.StringVar(&f.write, "write", writeBoth, "where to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in sidecars)")
+	fset.StringVar(&f.write, "write", writeBoth, "where to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
 	fset.StringVar(&f.fields, "field", "title,description,keywords", "fields to write, comma-separated: title, description, keywords")
 	fset.BoolVar(&f.noFujitag, "no-fujitag-fields", false, "don't write the fujitag: XMP fields")
 	fset.BoolVar(&f.noCleanup, "no-cleanup", false, "don't remove fujitag's information from fields and places not written to")
@@ -152,7 +152,7 @@ func (f *tagFlags) read(ctx context.Context, cfgPath string, args []string) ([]m
 const (
 	writeBoth    = "both"    // JPEG/HEIF embedded, plus DSCF1234.xmp when there is a RAF
 	writeJPEG    = "jpeg"    // JPEG/HEIF embedded only
-	writeSidecar = "sidecar" // DSCF1234.JPG.xmp for the JPEG/HEIF, DSCF1234.xmp for the RAF
+	writeSidecar = "sidecar" // only DSCF1234.xmp, shared by the RAF and the JPEG/HEIF
 )
 
 type row struct {
@@ -196,8 +196,8 @@ func shots(objs []map[string]any) []shot {
 }
 
 // plan matches every shot and works out the changes for its files: the
-// JPEG/HEIF, its own sidecar (DSCF1234.JPG.xmp) and the RAF's sidecar
-// (DSCF1234.xmp). The RAF itself is never written. A pair is matched on the
+// JPEG/HEIF and the shared sidecar DSCF1234.xmp. The RAF itself is never
+// written. Sidecars left empty by cleanup are deleted. A pair is matched on the
 // JPEG/HEIF; a RAF on its own on the RAF.
 func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string, stderr io.Writer) ([]row, []tag.Target, map[match.Kind]int) {
 	byPath := map[string]map[string]any{}
@@ -235,7 +235,11 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 			for _, n := range notes {
 				fmt.Fprintf(stderr, "%s: %s\n", p, n)
 			}
-			if len(changes) > 0 {
+			switch {
+			case len(changes) == 0:
+			case want == nil && k == tag.Sidecar && tag.LeavesEmpty(obj, changes):
+				ts = append(ts, tag.Target{Path: p, Kind: k, Delete: true})
+			default:
 				ts = append(ts, tag.Target{Path: p, Kind: k, Changes: changes})
 			}
 		}
@@ -251,11 +255,16 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 				kind = tag.HEIF
 			}
 			add(s.photo, kind, pick(mode != writeSidecar))
-			add(sidecarFor(s.photo, byPath), tag.Sidecar, pick(mode == writeSidecar))
+			// DSCF1234.JPG.xmp is no longer used: only cleaned (and deleted if empty).
+			for _, ext := range []string{".xmp", ".XMP"} {
+				add(s.photo+ext, tag.Sidecar, nil)
+			}
 		}
-		rawWrite := s.raf != "" && mode != writeJPEG
-		for _, rs := range rawSidecars(strings.TrimSuffix(src, filepath.Ext(src)), rawWrite, byPath) {
-			add(rs, tag.Sidecar, pick(rawWrite))
+		// The shared sidecar DSCF1234.xmp: in sidecar mode always, in both
+		// mode when there is a RAF.
+		shared := mode == writeSidecar || (mode == writeBoth && s.raf != "")
+		for _, sc := range sharedSidecars(strings.TrimSuffix(src, filepath.Ext(src)), shared, byPath) {
+			add(sc, tag.Sidecar, pick(shared))
 		}
 		targets = append(targets, ts...)
 
@@ -278,6 +287,10 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 func changesText(ts []tag.Target) string {
 	parts := make([]string, 0, len(ts))
 	for _, t := range ts {
+		if t.Delete {
+			parts = append(parts, filepath.Base(t.Path)+": delete (empty)")
+			continue
+		}
 		var tags []string
 		fujitag := 0
 		for _, c := range t.Changes {
@@ -328,20 +341,10 @@ func writeCSV(path string, stdout io.Writer, rows []row) (err error) {
 	return nil
 }
 
-// sidecarFor is the photo's own sidecar, DSCF1234.JPG.xmp: the existing one
-// in either case, or the name to create.
-func sidecarFor(path string, known map[string]map[string]any) string {
-	for _, ext := range []string{".xmp", ".XMP"} {
-		if _, ok := known[path+ext]; ok {
-			return path + ext
-		}
-	}
-	return path + ".xmp"
-}
-
-// rawSidecars are the RAF's sidecars, DSCF1234.xmp: the existing ones in
-// either case, or, when create is set, the name to create.
-func rawSidecars(base string, create bool, known map[string]map[string]any) []string {
+// sharedSidecars are the shot's sidecars, DSCF1234.xmp, shared by the RAF and
+// the JPEG/HEIF: the existing ones in either case, or, when create is set,
+// the name to create.
+func sharedSidecars(base string, create bool, known map[string]map[string]any) []string {
 	var out []string
 	for _, ext := range []string{".xmp", ".XMP"} {
 		if _, ok := known[base+ext]; ok {

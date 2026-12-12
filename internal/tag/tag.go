@@ -60,6 +60,7 @@ type Fields struct {
 var ReadTags = []string{
 	"XMP-dc:Description", "IPTC:Caption-Abstract", "XMP-dc:Title", "IPTC:ObjectName",
 	"XMP-dc:Subject", "IPTC:Keywords", "XMP-lr:HierarchicalSubject", "XMP-fujitag:all",
+	"XMP:all", // to know whether a sidecar has anything else in it
 }
 
 // ReadFields picks the Fields out of one ExifTool JSON object (-j -G1).

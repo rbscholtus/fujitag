@@ -17,6 +17,9 @@ type Target struct {
 	Path    string
 	Kind    Kind
 	Changes []Change
+	// Delete: the target is a sidecar with nothing left in it once
+	// fujitag's parts are removed, so the file is deleted instead.
+	Delete bool
 }
 
 // WriteConfig saves the ExifTool config in dir and returns its path.
@@ -67,13 +70,16 @@ func Apply(ctx context.Context, exiftool, configPath string, targets []Target, b
 	if len(targets) == 0 {
 		return "", nil
 	}
+	var deletes []string
+	var argfile bytes.Buffer
 	for _, t := range targets {
 		if err := Safe(t); err != nil {
 			return "", err
 		}
-	}
-	var argfile bytes.Buffer
-	for _, t := range targets {
+		if t.Delete {
+			deletes = append(deletes, t.Path)
+			continue
+		}
 		for _, a := range t.Args(backup) {
 			if strings.ContainsAny(a, "\n\r") {
 				return "", fmt.Errorf("argument with a line break for %s", t.Path)
@@ -81,31 +87,65 @@ func Apply(ctx context.Context, exiftool, configPath string, targets []Target, b
 			argfile.WriteString(a + "\n")
 		}
 	}
-	cmd := exec.CommandContext(ctx, exiftool, "-config", configPath, "-@", "-")
-	cmd.Stdin = &argfile
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
-	err := cmd.Run()
-	msg := strings.TrimSpace(out.String() + "\n" + stderr.String())
-	if err != nil {
-		return msg, fmt.Errorf("exiftool: %w", err)
+	var msg string
+	if argfile.Len() > 0 {
+		cmd := exec.CommandContext(ctx, exiftool, "-config", configPath, "-@", "-")
+		cmd.Stdin = &argfile
+		var out, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &stderr
+		err := cmd.Run()
+		msg = strings.TrimSpace(out.String() + "\n" + stderr.String())
+		if err != nil {
+			return msg, fmt.Errorf("exiftool: %w", err)
+		}
+	}
+	for _, p := range deletes {
+		if err := os.Remove(p); err != nil {
+			return msg, fmt.Errorf("delete empty sidecar: %w", err)
+		}
 	}
 	return msg, nil
 }
 
-// Safe refuses what fujitag must never do: write to a RAF file, or write a
-// recipe into a sidecar that applies to a RAF (DSCF1234.xmp) when there is no
-// RAF next to it. Such a sidecar is only created for a RAF; otherwise it may
-// only have fujitag's parts removed.
+// housekeeping are XMP tags that say nothing about the photo: a sidecar
+// holding only these (and fujitag's own data) is empty.
+var housekeeping = []string{"XMP-x:XMPToolkit", "XMP-xmp:MetadataDate"}
+
+// LeavesEmpty reports whether a sidecar, read as obj (with XMP:all), has no
+// XMP data left once the changes, which only remove fujitag's parts, are
+// made: then it can be deleted instead.
+func LeavesEmpty(obj map[string]any, changes []Change) bool {
+	removed := map[string]bool{}
+	for _, c := range changes {
+		if len(c.Values) == 0 {
+			removed[c.Tag] = true
+		}
+	}
+	for k := range obj {
+		if !strings.HasPrefix(k, "XMP-") || strings.HasPrefix(k, "XMP-fujitag:") ||
+			slices.Contains(housekeeping, k) || removed[k] {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// Safe refuses what fujitag must never do: write to (or delete) a RAF or a
+// photo, or write a recipe into a shared sidecar (DSCF1234.xmp) that has no
+// RAF, JPEG or HEIF next to it. Only sidecars are ever deleted.
 func Safe(t Target) error {
 	ext := filepath.Ext(t.Path)
 	if strings.EqualFold(ext, ".raf") {
 		return errors.New("refusing to write to a RAF file: " + t.Path)
 	}
-	if !strings.EqualFold(ext, ".xmp") || IsPhotoExt(filepath.Ext(strings.TrimSuffix(t.Path, ext))) {
+	if t.Delete && !strings.EqualFold(ext, ".xmp") {
+		return errors.New("refusing to delete a file that isn't a sidecar: " + t.Path)
+	}
+	if t.Delete || !strings.EqualFold(ext, ".xmp") || IsPhotoExt(filepath.Ext(strings.TrimSuffix(t.Path, ext))) {
 		return nil
 	}
-	if RAFFor(strings.TrimSuffix(t.Path, ext)) != "" {
+	if HasShot(strings.TrimSuffix(t.Path, ext)) {
 		return nil
 	}
 	for _, c := range t.Changes {
@@ -117,21 +157,22 @@ func Safe(t Target) error {
 				slices.ContainsFunc(strings.Split(v, "\n"), IsOwnLine) ||
 				(strings.HasSuffix(c.Tag, ":Title") && v != "")
 			if bad {
-				return fmt.Errorf("refusing to write a recipe to %s: there is no RAF it belongs to", t.Path)
+				return fmt.Errorf("refusing to write a recipe to %s: there is no photo it belongs to", t.Path)
 			}
 		}
 	}
 	return nil
 }
 
-// RAFFor returns the RAF file next to base (a path without extension), or "".
-func RAFFor(base string) string {
-	for _, ext := range []string{".RAF", ".raf"} {
+// HasShot reports whether a RAF, JPEG or HEIF exists for base (a path
+// without extension).
+func HasShot(base string) bool {
+	for _, ext := range []string{".RAF", ".raf", ".JPG", ".jpg", ".JPEG", ".jpeg", ".HIF", ".hif", ".HEIF", ".heif", ".HEIC", ".heic"} {
 		if fi, err := os.Stat(base + ext); err == nil && fi.Mode().IsRegular() {
-			return base + ext
+			return true
 		}
 	}
-	return ""
+	return false
 }
 
 // IsPhotoExt reports whether an extension is a JPEG or HEIF one: the only

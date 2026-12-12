@@ -96,4 +96,18 @@ func TestExifToolRoundTrip(t *testing.T) {
 	if got.Description != `Harbour \ dusk` || got.Title != "" || !slices.Equal(got.Subject, []string{"harbour"}) || len(got.Fujitag) != 0 {
 		t.Errorf("after cleanup: %+v", got)
 	}
+
+	// The sidecar holds only fujitag's data: cleaning it means deleting it.
+	objs, err := photo.ReadExifTool(ctx, et, cfg, ReadTags, []string{side})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch, _ = Plan(Sidecar, ReadFields(objs[0]), nil, opt)
+	if !LeavesEmpty(objs[0], ch) {
+		t.Fatalf("sidecar not empty after cleanup: %v", objs[0])
+	}
+	apply(Target{Path: side, Kind: Sidecar, Delete: true})
+	if _, err := os.Stat(side); !os.IsNotExist(err) {
+		t.Errorf("sidecar still there: %v", err)
+	}
 }

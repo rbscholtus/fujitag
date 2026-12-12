@@ -131,7 +131,8 @@ func TestPlanTargets(t *testing.T) {
 		return ""
 	}
 
-	// both: in the JPG, and in the RAF's sidecar (replacing the old script's title); the JPG's own sidecar cleaned.
+	// both: in the JPG, and in the shared sidecar (replacing the old script's
+	// title); the old DSCF0001.JPG.xmp holds only fujitag's data, so it's deleted.
 	got := run(writeBoth, jpg, raf, oldScript, ownSidecar)
 	if _, ok := got["DSCF0001.RAF"]; ok {
 		t.Error("RAF written")
@@ -142,27 +143,38 @@ func TestPlanTargets(t *testing.T) {
 	if v := value(got["DSCF0001.xmp"], "XMP-dc:Title"); v != "Kodak Gold 200 (Classic Chrome)" {
 		t.Errorf("RAF sidecar title %q", v)
 	}
-	if v := value(got["DSCF0001.JPG.xmp"], "XMP-dc:Description"); v != "" {
-		t.Errorf("own sidecar not cleaned: %q", v)
+	if !got["DSCF0001.JPG.xmp"].Delete {
+		t.Errorf("empty DSCF0001.JPG.xmp not deleted: %+v", got["DSCF0001.JPG.xmp"])
 	}
 
-	// jpeg: only the JPG; the RAF's sidecar loses the old title but no recipe is added.
+	// jpeg: only the JPG; the shared sidecar loses the old title but keeps the
+	// rating, so it stays. Without the rating it would be empty: deleted.
 	got = run(writeJPEG, jpg, raf, oldScript)
-	if tg, ok := got["DSCF0001.xmp"]; !ok || value(tg, "XMP-dc:Title") != "" || value(tg, "XMP-fujitag:Recipe") != "" {
-		t.Errorf("RAF sidecar in jpeg mode: %+v", tg)
+	if tg, ok := got["DSCF0001.xmp"]; !ok || tg.Delete || value(tg, "XMP-dc:Title") != "" || value(tg, "XMP-fujitag:Recipe") != "" {
+		t.Errorf("shared sidecar in jpeg mode: %+v", tg)
+	}
+	titleOnly := map[string]any{"SourceFile": base + ".xmp", "XMP-dc:Title": "Classic Chrome", "XMP-x:XMPToolkit": "Image::ExifTool 12.76"}
+	if got = run(writeJPEG, jpg, raf, titleOnly); !got["DSCF0001.xmp"].Delete {
+		t.Errorf("empty shared sidecar not deleted: %+v", got["DSCF0001.xmp"])
 	}
 
-	// sidecar: DSCF0001.JPG.xmp and DSCF0001.xmp, nothing in the JPG itself.
+	// sidecar: only the shared DSCF0001.xmp, nothing in the JPG itself.
 	got = run(writeSidecar, jpg, raf)
 	if _, ok := got["DSCF0001.JPG"]; ok {
 		t.Error("JPG written in sidecar mode")
 	}
-	if value(got["DSCF0001.JPG.xmp"], "XMP-fujitag:Recipe") == "" || value(got["DSCF0001.xmp"], "XMP-fujitag:Recipe") == "" {
+	if value(got["DSCF0001.xmp"], "XMP-fujitag:Recipe") == "" || len(got) != 1 {
 		t.Errorf("sidecars: %v", got)
 	}
 
-	// A JPG without a RAF never gets a DSCF0001.xmp.
+	// A JPG without a RAF gets a DSCF0002.xmp only in sidecar mode.
+	if err := os.WriteFile(filepath.Join(dir, "DSCF0002.JPG"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	solo := gold(filepath.Join(dir, "DSCF0002.JPG"))
+	if got := run(writeSidecar, solo); value(got["DSCF0002.xmp"], "XMP-fujitag:Recipe") == "" {
+		t.Errorf("JPG-only sidecar mode: %v", got)
+	}
 	rows, ts, _ := plan(m, []map[string]any{solo}, opt, writeBoth, io.Discard)
 	for _, tg := range ts {
 		if strings.HasSuffix(tg.Path, "DSCF0002.xmp") {

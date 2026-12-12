@@ -61,7 +61,7 @@ fujitag parse -lines FILE.html    # the text lines the parser sees
 
 ## fujitag tag
 
-Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in its sidecar `DSCF1234.xmp`. ExifTool runs once to read and once to write. Files that already have the right values are left alone, so re-running is quick and safe. `fujitag match` is the same command.
+Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in the shared sidecar `DSCF1234.xmp`. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, so re-running is quick and safe. `fujitag match` is the same command.
 
 Try it with `-dry-run` first: it changes nothing and writes a CSV of what it found and what it would change.
 
@@ -78,7 +78,7 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 |---|---|---|
 | `-dry-run` | | change nothing; write the CSV (to standard output unless `-out` is given) |
 | `-out` | | CSV file (`-` for standard output); also works without `-dry-run` |
-| `-write` | `both` | `both`: in the JPEG/HEIF, and in `DSCF1234.xmp` when there is a RAF; `jpeg`: only in the JPEG/HEIF; `sidecar`: only in `DSCF1234.JPG.xmp` and `DSCF1234.xmp` |
+| `-write` | `both` | `both`: in the JPEG/HEIF, and in `DSCF1234.xmp` when there is a RAF; `jpeg`: only in the JPEG/HEIF; `sidecar`: only in the shared sidecar `DSCF1234.xmp` |
 | `-field` | `title,description,keywords` | comma-separated, any of `title`, `description`, `keywords` |
 | `-no-fujitag-fields` | off | don't write the `fujitag:` XMP fields |
 | `-no-cleanup` | off | don't remove fujitag's information from other fields and places |

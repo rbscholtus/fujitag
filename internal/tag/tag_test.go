@@ -1,6 +1,8 @@
 package tag
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -186,23 +188,52 @@ func find(changes []Change, tag string) *Change {
 }
 
 func TestSafe(t *testing.T) {
-	recipe := []Change{{Tag: "XMP-dc:Description", Values: []string{"Mine\nRecipe: X (Velvia)"}}}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "DSCF0001.RAF"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	in := func(name string) string { return filepath.Join(dir, name) }
+	recipe := []Change{{Tag: "XMP-dc:Description", Values: []string{"Mine\nSettings: Velvia"}}}
 	clean := []Change{{Tag: "XMP-dc:Description", Values: []string{"Mine"}}, {Tag: "XMP-fujitag:all"}, {Tag: "XMP-xmp:MetadataDate", Values: []string{"now"}}}
 	tests := []struct {
 		t  Target
 		ok bool
 	}{
-		{Target{Path: "DSCF1234.RAF", Changes: clean}, false},
-		{Target{Path: "DSCF1234.xmp", Changes: recipe}, false},
-		{Target{Path: "DSCF1234.xmp", Changes: []Change{{Tag: "XMP-fujitag:Recipe", Values: []string{"X"}}}}, false},
-		{Target{Path: "DSCF1234.xmp", Changes: clean}, true},
-		{Target{Path: "DSCF1234.JPG.xmp", Changes: recipe}, true},
-		{Target{Path: "DSCF1234.JPG", Changes: recipe}, true},
+		{Target{Path: in("DSCF0001.RAF"), Changes: clean}, false},
+		{Target{Path: in("DSCF0001.RAF"), Delete: true}, false},
+		{Target{Path: in("DSCF0001.JPG"), Delete: true}, false},
+		{Target{Path: in("DSCF0001.xmp"), Changes: recipe}, true},  // the RAF exists
+		{Target{Path: in("DSCF0002.xmp"), Changes: recipe}, false}, // no photo
+		{Target{Path: in("DSCF0002.xmp"), Changes: []Change{{Tag: "XMP-fujitag:Recipe", Values: []string{"X"}}}}, false},
+		{Target{Path: in("DSCF0002.xmp"), Changes: clean}, true},
+		{Target{Path: in("DSCF0002.xmp"), Delete: true}, true},
+		{Target{Path: in("DSCF0002.JPG"), Changes: recipe}, true},
 	}
 	for _, tt := range tests {
 		if err := Safe(tt.t); (err == nil) != tt.ok {
-			t.Errorf("Safe(%s) = %v, want ok %v", tt.t.Path, err, tt.ok)
+			t.Errorf("Safe(%s, delete %v) = %v, want ok %v", filepath.Base(tt.t.Path), tt.t.Delete, err, tt.ok)
 		}
+	}
+}
+
+func TestLeavesEmpty(t *testing.T) {
+	obj := map[string]any{
+		"SourceFile": "DSCF0001.xmp", "XMP-x:XMPToolkit": "Image::ExifTool", "XMP-xmp:MetadataDate": "2026",
+		"XMP-dc:Title": "Velvia", "XMP-fujitag:Recipe": "X",
+	}
+	removeTitle := []Change{{Tag: "XMP-dc:Title"}, {Tag: "XMP-fujitag:all"}}
+	if !LeavesEmpty(obj, removeTitle) {
+		t.Error("only fujitag's data: want empty")
+	}
+	obj["XMP-xmp:Rating"] = 3.0
+	if LeavesEmpty(obj, removeTitle) {
+		t.Error("a rating is left: want not empty")
+	}
+	delete(obj, "XMP-xmp:Rating")
+	obj["XMP-dc:Subject"] = []any{"harbour"}
+	keepKeyword := []Change{{Tag: "XMP-dc:Title"}, {Tag: "XMP-fujitag:all"}, {Tag: "XMP-dc:Subject", Values: []string{"harbour"}, List: true}}
+	if LeavesEmpty(obj, keepKeyword) {
+		t.Error("a keyword is left: want not empty")
 	}
 }
 
