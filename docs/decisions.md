@@ -106,6 +106,10 @@ The pair is matched on the JPEG/HEIF (their settings are identical; checked on 4
 
 HDR mode records DR800, which no recipe uses, so an HDR shot is at best a partial match (1 point). The dry-run note says it was HDR.
 
+### D14a. D-Range Priority switched on counts as one difference (2026-12-13)
+
+D-Range Priority replaces DR, highlight and shadow: the camera then records no DR and tones of 0. Switching it on for a recipe without it would otherwise cost the tone differences as well (4 points for Kodak Gold 200's H −1.5 S +0.5), and the shot got no recipe at all. Found with DSCF0174 (Kodak Gold 200 settings, D-Range Priority Strong). Now it costs 1 point, like any single setting changed, so the shot is `≈ Kodak Gold 200`, with `Differs: D-Range Priority Strong (recipe off: DR400, H -1.5 S +0.5)`.
+
 ### D15. The film simulation must match; near misses are only noted (2026-12-12)
 
 A photo with all of a recipe's settings but another film simulation (e.g. a C slot used after changing the film simulation in the Q menu) gets no recipe. The dry-run CSV notes the near miss so it can be spotted; it is never written to the photo.

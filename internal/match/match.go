@@ -200,11 +200,24 @@ func (m *Matcher) compare(sh *photo.Shot, v *recipe.Variant) Candidate {
 	}
 	s := &v.Settings
 
-	if gap(len(sh.DynamicRange) > 0, len(s.DynamicRange) > 0) {
-		add(category(sh.DynamicRange, s.DynamicRange), fmt.Sprintf("%s (recipe %s)", drText(sh.DynamicRange[0]), alts(s.DynamicRange, drText)))
-	}
-	if len(s.DRangePriority) > 0 && len(sh.DRangePriority) > 0 {
+	// D-Range Priority replaces DR, highlight and shadow: the camera then
+	// records no DR and tones of 0. When only one side uses it, that's one
+	// difference (one setting changed), and DR and tones aren't compared.
+	photoDRP := len(sh.DRangePriority) > 0 && sh.DRangePriority[0] != "Off"
+	recipeDRP := len(s.DRangePriority) > 0 && !slices.Contains(s.DRangePriority, "Off")
+	compareTones := false
+	switch {
+	case photoDRP && recipeDRP:
 		add(category(sh.DRangePriority, s.DRangePriority), fmt.Sprintf("D-Range Priority %s (recipe %s)", sh.DRangePriority[0], alts(s.DRangePriority, id)))
+	case photoDRP:
+		add(1, fmt.Sprintf("D-Range Priority %s (recipe off: %s)", sh.DRangePriority[0], recipeDRText(s)))
+	case recipeDRP:
+		add(1, fmt.Sprintf("D-Range Priority off (recipe %s)", alts(s.DRangePriority, id)))
+	default:
+		compareTones = true
+		if gap(len(sh.DynamicRange) > 0, len(s.DynamicRange) > 0) {
+			add(category(sh.DynamicRange, s.DynamicRange), fmt.Sprintf("%s (recipe %s)", drText(sh.DynamicRange[0]), alts(s.DynamicRange, drText)))
+		}
 	}
 	cat := func(name string, got, want []string) {
 		if gap(len(got) > 0, len(want) > 0) {
@@ -230,7 +243,7 @@ func (m *Matcher) compare(sh *photo.Shot, v *recipe.Variant) Candidate {
 			add(halfSteps(got[0], want), fmt.Sprintf("%s %s (recipe %s)", name, signedF(got[0]), alts(want, signedF)))
 		}
 	}
-	if len(s.DRangePriority) == 0 || slices.Contains(s.DRangePriority, "Off") {
+	if compareTones {
 		tone("highlight", sh.Highlight, s.Highlight)
 		tone("shadow", sh.Shadow, s.Shadow)
 	}
@@ -276,6 +289,25 @@ func (m *Matcher) compareWB(sh *photo.Shot, s *recipe.Settings, gap func(bool, b
 		}
 	}
 	add(pts, fmt.Sprintf("WB %s (recipe %s)", wbText(sh.Settings), wbText(*s)))
+}
+
+// recipeDRText is a recipe's DR and tones, e.g. "DR400, H -1.5 S +0.5".
+func recipeDRText(s *recipe.Settings) string {
+	var parts []string
+	if len(s.DynamicRange) > 0 {
+		parts = append(parts, alts(s.DynamicRange, drText))
+	}
+	var tone []string
+	if len(s.Highlight) > 0 {
+		tone = append(tone, "H "+alts(s.Highlight, signedF))
+	}
+	if len(s.Shadow) > 0 {
+		tone = append(tone, "S "+alts(s.Shadow, signedF))
+	}
+	if len(tone) > 0 {
+		parts = append(parts, strings.Join(tone, " "))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func isAuto(mode string) bool {

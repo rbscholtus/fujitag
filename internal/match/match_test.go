@@ -1,6 +1,7 @@
 package match
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +72,10 @@ func TestMatch(t *testing.T) {
 		{"not clearly ahead", recipes(near), shot(func(s *recipe.Settings) { s.Color = []int{4} }), None, "", ""},
 		{"HDR DR800 is one point", recipes(), shot(func(s *recipe.Settings) { s.DynamicRange = []string{"800"} }), Partial,
 			"Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: DR800 (recipe DR400)", ""},
+		{"D-Range Priority on, recipe without: one difference", recipes(), shot(func(s *recipe.Settings) {
+			s.DRangePriority, s.DynamicRange = []string{"Strong"}, nil
+			s.Highlight, s.Shadow = []float64{0}, []float64{0}
+		}), Partial, "", ""},
 		{"sparse variant is at most partial", []*recipe.Recipe{old}, shot(nil), Partial, "", "doesn't specify"},
 		{"film simulation must match", recipes(), shot(func(s *recipe.Settings) { s.FilmSimulation = []string{"Velvia"} }), None,
 			"Film Sim: Velvia", "close to Kodak Gold 200 except: film simulation (recipe Classic Chrome)"},
@@ -191,5 +196,18 @@ func TestShortSettingsText(t *testing.T) {
 		"Grain Strong Small · CCE Weak · FX Blue Off · WB Daylight +4R -5B"
 	if got := FormatSettings(&s, ShortSettings); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestDRangePriorityDiff(t *testing.T) {
+	m := &Matcher{Recipes: recipes(), Config: Default}
+	sh := shot(func(s *recipe.Settings) {
+		s.DRangePriority, s.DynamicRange = []string{"Strong"}, nil
+		s.Highlight, s.Shadow = []float64{0}, []float64{0}
+	})
+	res := m.Match(sh)
+	if res.Kind != Partial || res.Matches[0].Score != 1 ||
+		!slices.Equal(res.Matches[0].Diffs, []string{"D-Range Priority Strong (recipe off: DR400, H -1.5 S +0.5)"}) {
+		t.Errorf("got %s %v", res.Kind, res.Matches)
 	}
 }
