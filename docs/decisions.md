@@ -46,7 +46,7 @@ The main design choices, why they were made, and what else was considered. The r
 
 **Decision.**
 
-- **Title**: the file name and the recipe: `DSCF0001 - Kodak Gold 200 (Classic Chrome)`, `DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)`, or `DSCF0001 - Sepia`.
+- **Title**: the file name and the recipe: `DSCF0001 - Kodak Gold 200 (Classic Chrome)`, `DSCF0001 - Like Kodak Gold 200 (Classic Chrome)`, or `DSCF0001 - Sepia`.
 - **Description**: the recipe's settings, abbreviated (`Recipe: Classic Chrome · DR400 · H -1.5 S +0.5 · …`), plus `Differs: DR800 (recipe DR400)` for a partial match.
 - **Keywords**: `Recipe: Kodak Gold 200` and `Film Sim: Classic Chrome` (also as `Recipe|…`, `Film Sim|…` hierarchical keywords).
 
@@ -84,6 +84,10 @@ Any of the three can be left out with `-field`.
 
 **Why.** The abbreviated form is much easier to read in an Info window; the full form is parseable. Few users would change this, so it isn't worth a flag.
 
+### D11a. "Like" for a partial match (2026-12-13)
+
+A partial match's title reads `DSCF0174 - Like Kodak Gold 200 (Classic Chrome)`. The `≈` sign used before wasn't clear enough. "Like" is short, so the recipe name still fits under a Photos thumbnail; "Similar to" was clearer but longer, `~` or an asterisk shorter but cryptic. Titles with `≈` from earlier runs are still recognised and replaced.
+
 ### D11. "Film Sim" rather than "Film Simulation" (2026-12-13)
 
 Shorter in titles and keywords; the old form is still recognised and replaced.
@@ -108,7 +112,7 @@ HDR mode records DR800, which no recipe uses, so an HDR shot is at best a partia
 
 ### D14a. D-Range Priority switched on counts as one difference (2026-12-13)
 
-D-Range Priority replaces DR, highlight and shadow: the camera then records no DR and tones of 0. Switching it on for a recipe without it would otherwise cost the tone differences as well (4 points for Kodak Gold 200's H −1.5 S +0.5), and the shot got no recipe at all. Found with DSCF0174 (Kodak Gold 200 settings, D-Range Priority Strong). Now it costs 1 point, like any single setting changed, so the shot is `≈ Kodak Gold 200`, with `Differs: D-Range Priority Strong (recipe off: DR400, H -1.5 S +0.5)`.
+D-Range Priority replaces DR, highlight and shadow: the camera then records no DR and tones of 0. Switching it on for a recipe without it would otherwise cost the tone differences as well (4 points for Kodak Gold 200's H −1.5 S +0.5), and the shot got no recipe at all. Found with DSCF0174 (Kodak Gold 200 settings, D-Range Priority Strong). Now it costs 1 point, like any single setting changed, so the shot is `Like Kodak Gold 200`, with `Differs: D-Range Priority Strong (recipe off: DR400, H -1.5 S +0.5)`.
 
 ### D15. The film simulation must match; near misses are only noted (2026-12-12)
 

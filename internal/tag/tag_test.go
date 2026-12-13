@@ -35,7 +35,7 @@ func TestMergeLines(t *testing.T) {
 func TestTitleFor(t *testing.T) {
 	tests := []struct{ name, recipe, match, sim, want string }{
 		{"DSCF0001", "Kodak Gold 200", "exact", "Classic Chrome", "DSCF0001 - Kodak Gold 200 (Classic Chrome)"},
-		{"DSCF0001", "Kodak Gold 200", "partial", "Classic Chrome", "DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)"},
+		{"DSCF0001", "Kodak Gold 200", "partial", "Classic Chrome", "DSCF0001 - Like Kodak Gold 200 (Classic Chrome)"},
 		{"DSCF0001", "", "none", "Sepia", "DSCF0001 - Sepia"},
 		{"", "", "none", "Sepia", "Sepia"},
 	}
@@ -53,6 +53,7 @@ func TestIsOwnTitle(t *testing.T) {
 		fujitag map[string]string
 		want    bool
 	}{
+		{"Like Kodak Gold 200 (Classic Chrome)", fields, true},
 		{"≈ Kodak Gold 200 (Classic Chrome)", fields, true},
 		{"Kodak Gold 200 (Classic Chrome)", fields, false}, // not what we wrote last time
 		{"DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)", fields, true},

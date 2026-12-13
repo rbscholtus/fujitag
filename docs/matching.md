@@ -46,7 +46,7 @@ A recipe can have several variants, one per sensor generation it was published f
 ## Result
 
 - **Exact**: the film simulation matches and the score is 0.
-- **Partial (≈)**: the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The description line says what differs, e.g. `Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: WB Auto (recipe Daylight +4R/−5B)`.
+- **Partial** (shown as "Like …" in the title): the film simulation matches, the score is at most 2, and the best recipe is clearly ahead: the next best scores at least 1 point more. The description line says what differs, e.g. `Recipe: Like Kodak Gold 200 (Classic Chrome), differs: WB Auto (recipe Daylight +4R/−5B)`.
 - **No match**: tie, or too far off. The description line is just `Film Sim: Velvia`; the fujitag `Settings` field still records the settings.
 - Several exact matches (recipes with identical settings): all names, `Recipe: A / B (Classic Chrome)`.
 

@@ -60,18 +60,18 @@ func TestMatch(t *testing.T) {
 		{"exact", recipes(other), shot(nil), Exact, "Recipe: Kodak Gold 200 (Classic Chrome)", ""},
 		{"identical recipes", recipes(twin), shot(nil), Exact, "Recipe: Kodak Gold 200 / Twin (Classic Chrome)", ""},
 		{"one step off", recipes(), shot(func(s *recipe.Settings) { s.Sharpness = []int{-1} }), Partial,
-			"Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: sharpness -1 (recipe -2)", ""},
+			"Recipe: Like Kodak Gold 200 (Classic Chrome), differs: sharpness -1 (recipe -2)", ""},
 		{"half step tone counts 1", recipes(), shot(func(s *recipe.Settings) { s.Highlight = []float64{-1} }), Partial, "", ""},
 		{"other WB mode is 2, shift ignored", recipes(), shot(func(s *recipe.Settings) {
 			s.WhiteBalance, s.WBShiftRed, s.WBShiftBlue = []string{"Auto"}, []int{0}, []int{0}
-		}), Partial, "Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: WB Auto 0R 0B (recipe Daylight +4R -5B)", ""},
+		}), Partial, "Recipe: Like Kodak Gold 200 (Classic Chrome), differs: WB Auto 0R 0B (recipe Daylight +4R -5B)", ""},
 		{"WB mode and one more is too far", recipes(), shot(func(s *recipe.Settings) {
 			s.WhiteBalance = []string{"Auto"}
 			s.Color = []int{2}
 		}), None, "Film Sim: Classic Chrome", ""},
 		{"not clearly ahead", recipes(near), shot(func(s *recipe.Settings) { s.Color = []int{4} }), None, "", ""},
 		{"HDR DR800 is one point", recipes(), shot(func(s *recipe.Settings) { s.DynamicRange = []string{"800"} }), Partial,
-			"Recipe: ≈ Kodak Gold 200 (Classic Chrome), differs: DR800 (recipe DR400)", ""},
+			"Recipe: Like Kodak Gold 200 (Classic Chrome), differs: DR800 (recipe DR400)", ""},
 		{"D-Range Priority on, recipe without: one difference", recipes(), shot(func(s *recipe.Settings) {
 			s.DRangePriority, s.DynamicRange = []string{"Strong"}, nil
 			s.Highlight, s.Shadow = []float64{0}, []float64{0}

@@ -31,7 +31,7 @@ func Description(res Result, sh *photo.Shot) string {
 		return fmt.Sprintf("Recipe: %s (%s)", strings.Join(names, " / "), sim)
 	case Partial:
 		c := res.Matches[0]
-		line := fmt.Sprintf("Recipe: ≈ %s (%s)", c.Recipe.Name, sim)
+		line := fmt.Sprintf("Recipe: Like %s (%s)", c.Recipe.Name, sim)
 		if len(c.Diffs) > 0 {
 			line += ", differs: " + strings.Join(c.Diffs, ", ")
 		}

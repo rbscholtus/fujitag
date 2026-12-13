@@ -267,7 +267,7 @@ func isOwnHierarchical(k string) bool {
 
 // TitleFor is the title fujitag writes: the file name (without extension)
 // and the recipe, e.g. "DSCF0001 - Kodak Gold 200 (Classic Chrome)",
-// "DSCF0001 - ≈ Kodak Gold 200 (Classic Chrome)" or "DSCF0001 - Velvia".
+// "DSCF0001 - Like Kodak Gold 200 (Classic Chrome)" or "DSCF0001 - Velvia".
 // Apple Photos shows the file name when there is no title, so it's kept.
 func TitleFor(name, recipeName, match, sim string) string {
 	if name == "" {
@@ -284,15 +284,15 @@ func recipeTitle(recipeName, match, sim string) string {
 	case recipeName == "" || match == "none":
 		return sim
 	case match == "partial":
-		return "≈ " + recipeName + " (" + sim + ")"
+		return "Like " + recipeName + " (" + sim + ")"
 	default:
 		return recipeName + " (" + sim + ")"
 	}
 }
 
 var (
-	titleRE    = regexp.MustCompile(`^(?:≈ )?.+ \(([^()]+)\)$`)
-	oldTitleRE = regexp.MustCompile(`^.+ · (.+)$`) // the old script's "Kodak Gold 200 · Classic Chrome"
+	titleRE    = regexp.MustCompile(`^(?:≈ |Like )?.+ \(([^()]+)\)$`) // "≈ " from earlier versions
+	oldTitleRE = regexp.MustCompile(`^.+ · (.+)$`)                    // the old script's "Kodak Gold 200 · Classic Chrome"
 )
 
 // IsOwnTitle reports whether a title is one fujitag (or the old
@@ -305,7 +305,8 @@ func IsOwnTitle(title string, fujitag map[string]string) bool {
 		title = rest
 	}
 	if sim := fujitag["FilmSimulation"]; sim != "" {
-		return title == recipeTitle(fujitag["Recipe"], fujitag["Match"], sim)
+		own := recipeTitle(fujitag["Recipe"], fujitag["Match"], sim)
+		return title == own || title == strings.Replace(own, "Like ", "≈ ", 1) // "≈" before 2026-12-13
 	}
 	if isFilmSim(title) {
 		return true
