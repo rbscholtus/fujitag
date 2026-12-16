@@ -36,7 +36,7 @@ Usage:
                                 change nothing; show matches and changes as CSV
   fujitag version               print the version
 
-Run "fujitag <command> -h" for help on a command: examples and flags.
+Run "fujitag <command> -h" for help on a command, -help-all for all its flags.
 Recipes, article lists and saved pages are kept in ~/.fujitag.
 `
 
@@ -122,9 +122,9 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	report := fs.String("report", filepath.Join(dir, "scrape-report.md"), "report `file` to write")
 	refresh := fs.Bool("refresh", false, "fetch articles again even if they are cached")
 	offline := fs.Bool("offline", false, "use only cached pages; never fetch")
-	limit := fs.Int("limit", 0, "read at most this many articles (0 = all)")
+	limit := fs.Int("limit", 0, "read at most `N` articles (0 = all)")
 	delay := fs.Duration("delay", 3*time.Second, "minimum time between requests to the site")
-	if help, err := parseFlags(fs, args, scrapeHelp, stdout); help || err != nil {
+	if help, err := parseFlags(fs, args, scrapeHelp, []string{"limit", "refresh"}, stdout); help || err != nil {
 		return err
 	}
 	if len(listings) == 0 {
@@ -180,7 +180,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 func cmdParse(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("parse", flag.ContinueOnError)
 	lines := fs.Bool("lines", false, "print the extracted text lines instead of the recipes")
-	if help, err := parseFlags(fs, args, parseHelp, stdout); help || err != nil {
+	if help, err := parseFlags(fs, args, parseHelp, nil, stdout); help || err != nil {
 		return err
 	}
 	if fs.NArg() == 0 {
@@ -219,23 +219,6 @@ func cmdParse(args []string, stdout io.Writer) error {
 		}
 	}
 	return nil
-}
-
-// parseFlags parses a command's flags. For -h it prints the command's help to
-// stdout and returns true: there is nothing left to do.
-func parseFlags(fs *flag.FlagSet, args []string, help string, stdout io.Writer) (bool, error) {
-	fs.SetOutput(io.Discard) // the flag package would print errors and all flags itself
-	err := fs.Parse(args)
-	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintf(stdout, "%s\nFlags:\n", help)
-		fs.SetOutput(stdout)
-		fs.PrintDefaults()
-		return true, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("%s: %w (run \"fujitag %s -h\" for help)", fs.Name(), err, fs.Name())
-	}
-	return false, nil
 }
 
 type stringList []string

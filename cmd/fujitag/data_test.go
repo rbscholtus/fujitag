@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -84,6 +85,22 @@ func TestHelp(t *testing.T) {
 		}
 		if !strings.Contains(out.String(), "Usage:") || errOut.Len() != 0 {
 			t.Errorf("%v: stdout %q, stderr %q", args, out.String(), errOut.String())
+		}
+	}
+
+	// -h shows the everyday flags, -help-all every flag.
+	for _, cmd := range []struct{ name, everyday, advanced string }{{"tag", "-dry-run", "-threshold"}, {"scrape", "-limit", "-listing"}} {
+		var short, all bytes.Buffer
+		if err := errors.Join(
+			run(context.Background(), []string{cmd.name, "-h"}, &short, io.Discard),
+			run(context.Background(), []string{cmd.name, "-help-all"}, &all, io.Discard)); err != nil {
+			t.Fatal(err)
+		}
+		if s := short.String(); !strings.Contains(s, "  "+cmd.everyday) || strings.Contains(s, "  "+cmd.advanced) || !strings.Contains(s, "fujitag "+cmd.name+" -help-all") {
+			t.Errorf("%s -h:\n%s", cmd.name, s)
+		}
+		if s := all.String(); !strings.Contains(s, "  "+cmd.everyday) || !strings.Contains(s, "  "+cmd.advanced) {
+			t.Errorf("%s -help-all:\n%s", cmd.name, s)
 		}
 	}
 

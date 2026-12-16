@@ -27,7 +27,7 @@ You can keep `fujitag` anywhere. To run it without typing its folder, move it to
 sudo mkdir -p /usr/local/bin && sudo mv fujitag /usr/local/bin/
 ```
 
-`fujitag <command> -h` shows examples and all flags of a command.
+`fujitag <command> -h` explains a command, with examples and the flags you are most likely to need. `fujitag <command> -help-all` shows all its flags; they are also in the tables below.
 
 ## Where fujitag keeps its files
 
@@ -119,7 +119,7 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 | `-threshold` | `2` | highest score that still counts as a partial match |
 | `-gap` | `1` | how far the next best recipe must be behind for a partial match |
 
-The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's description lines, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed). A summary goes to standard error.
+The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's lines in the description, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed). A summary goes to standard error.
 
 ## fujitag version
 

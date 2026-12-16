@@ -47,18 +47,28 @@ The main design choices, why they were made, and what else was considered. The r
 **Decision.**
 
 - **Title**: the file name and the recipe: `DSCF0001 - Kodak Gold 200 (Classic Chrome)`, `DSCF0001 - Like Kodak Gold 200 (Classic Chrome)`, or `DSCF0001 - Sepia`.
-- **Description**: the recipe's settings, abbreviated (`Recipe: Classic Chrome · DR400 · H -1.5 S +0.5 · …`), plus `Differs: DR800 (recipe DR400)` for a partial match.
+- **Description**: the recipe, what differs for a partial match, and the settings, each on its own line: see D5a.
 - **Keywords**: `Recipe: Kodak Gold 200` and `Film Sim: Classic Chrome` (also as `Recipe|…`, `Film Sim|…` hierarchical keywords).
 
 Any of the three can be left out with `-field`.
 
-**Why.** Checked on a Mac: Apple Photos can show only the title under its thumbnails (caption and keywords only in the Info window); FastRawViewer shows title and description; Finder Get Info shows description and keywords. So the recipe goes where it's seen at a glance, and the settings, which are longer, go in the description. Keywords make smart albums and search work. Since the recipe is now the title, the partial match's differences moved into the description. The title starts with the file name because Apple Photos shows the file name when there is no title, and replacing it lost that (checked). The settings line starts with `Recipe:` rather than `Settings:`: they are the recipe as set in the camera.
+**Why.** Checked on a Mac: Apple Photos can show only the title under its thumbnails (caption and keywords only in the Info window); FastRawViewer shows title and description; Finder Get Info shows description and keywords. So the recipe goes where it's seen at a glance, and the settings, which are longer, go in the description. Keywords make smart albums and search work. Since the recipe is now the title, the partial match's differences moved into the description. The title starts with the file name because Apple Photos shows the file name when there is no title, and replacing it lost that (checked).
 
-**Considered.** A title without the file name, and `Settings:` as the description's prefix (both briefly, 2026-12-13). Recipe in the description (the first default, 2026-12-12): invisible in the Photos grid. Finder Tags, the only text Finder's Gallery view shows: not used, because every recipe would become a sidebar tag, exFAT drives get `._` files, and the tags don't reach Photos or other computers.
+**Considered.** A title without the file name (briefly, 2026-12-13). Recipe in the description (the first default, 2026-12-12): invisible in the Photos grid. Finder Tags, the only text Finder's Gallery view shows: not used, because every recipe would become a sidebar tag, exFAT drives get `._` files, and the tags don't reach Photos or other computers.
+
+### D5a. The description starts with the recipe; settings on their own line (2026-12-16)
+
+**Decision.** `Recipe: Kodak Gold 200 (Classic Chrome)`, then `Settings: DR400 · H -1.5 S +0.5 · …`. A partial match has `Recipe: Like …` and `Differs: …` before the settings. Without a recipe the first line is `Film Sim: Velvia`. The film simulation isn't repeated in the settings.
+
+**Why.** Apple Photos on the iPhone doesn't show the title, so the recipe was visible nowhere there. The name comes first, so it stays visible if an app cuts the text off; `Differs` comes before the settings because it explains the "Like".
+
+**Considered.** One line, `Recipe: Kodak Gold 200 - Classic Chrome · DR400 · …`: shorter, but harder to read. The whole title in the description: repeats the file name, and the recipe isn't first.
+
+**Replaces.** `Recipe:` followed by the settings, without the recipe's name (2026-12-13, up to v0.1.0-rc.1). It also said `Recipe: Velvia · …` for a photo without a recipe. Photos tagged before change on the next run.
 
 ### D6. Never overwrite what the user wrote (2026-12-12)
 
-**Decision.** fujitag only adds, replaces or removes its own, recognisable parts: description lines starting with `Settings:` or `Differs:` (and `Recipe:`, `Film Sim:`, `Film Simulation:` from earlier versions), keywords with its prefixes, a title it wrote itself (known from the `fujitag:` fields, or by its form), and the `fujitag:` fields. A title the user typed is kept unless `-force` is given; the recipe is then still in the keywords.
+**Decision.** fujitag only adds, replaces or removes its own, recognisable parts: description lines starting with `Recipe:`, `Film Sim:`, `Differs:` or `Settings:` (and `Film Simulation:` from earlier versions), keywords with its prefixes, a title it wrote itself (known from the `fujitag:` fields, or by its form), and the `fujitag:` fields. A title the user typed is kept unless `-force` is given; the recipe is then still in the keywords.
 
 ### D7. fujitag's own XMP fields (2026-12-12)
 
@@ -143,3 +153,11 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 **Decision.** `fujitag:Version` is only updated when something else in the file changes, or when the file has none.
 
 **Why.** Otherwise every update of fujitag would rewrite every tagged photo, and backups would copy them all again, without changing anything a user sees.
+
+### D19. `-h` shows the everyday flags, `-help-all` all of them (2026-12-16)
+
+**Decision.** `fujitag tag -h` and `scrape -h` list only the flags most people need and point to `-help-all`, which adds the rest under "Advanced flags". All flags work either way.
+
+**Why.** `tag` has 13 flags and `scrape` 10, and most are rarely needed. Which flags can go altogether (probably `-threshold` and `-gap`) is decided after the test phase.
+
+**Considered.** `-hh` (short, but unusual); one list in two groups (still long); a settings file in `~/.fujitag` (more to build, and a forgotten setting can surprise).

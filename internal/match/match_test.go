@@ -60,18 +60,18 @@ func TestMatch(t *testing.T) {
 		{"exact", recipes(other), shot(nil), Exact, "Recipe: Kodak Gold 200 (Classic Chrome)", ""},
 		{"identical recipes", recipes(twin), shot(nil), Exact, "Recipe: Kodak Gold 200 / Twin (Classic Chrome)", ""},
 		{"one step off", recipes(), shot(func(s *recipe.Settings) { s.Sharpness = []int{-1} }), Partial,
-			"Recipe: Like Kodak Gold 200 (Classic Chrome), differs: sharpness -1 (recipe -2)", ""},
+			"Recipe: Like Kodak Gold 200 (Classic Chrome)\nDiffers: sharpness -1 (recipe -2)", ""},
 		{"half step tone counts 1", recipes(), shot(func(s *recipe.Settings) { s.Highlight = []float64{-1} }), Partial, "", ""},
 		{"other WB mode is 2, shift ignored", recipes(), shot(func(s *recipe.Settings) {
 			s.WhiteBalance, s.WBShiftRed, s.WBShiftBlue = []string{"Auto"}, []int{0}, []int{0}
-		}), Partial, "Recipe: Like Kodak Gold 200 (Classic Chrome), differs: WB Auto 0R 0B (recipe Daylight +4R -5B)", ""},
+		}), Partial, "Recipe: Like Kodak Gold 200 (Classic Chrome)\nDiffers: WB Auto 0R 0B (recipe Daylight +4R -5B)", ""},
 		{"WB mode and one more is too far", recipes(), shot(func(s *recipe.Settings) {
 			s.WhiteBalance = []string{"Auto"}
 			s.Color = []int{2}
 		}), None, "Film Sim: Classic Chrome", ""},
 		{"not clearly ahead", recipes(near), shot(func(s *recipe.Settings) { s.Color = []int{4} }), None, "", ""},
 		{"HDR DR800 is one point", recipes(), shot(func(s *recipe.Settings) { s.DynamicRange = []string{"800"} }), Partial,
-			"Recipe: Like Kodak Gold 200 (Classic Chrome), differs: DR800 (recipe DR400)", ""},
+			"Recipe: Like Kodak Gold 200 (Classic Chrome)\nDiffers: DR800 (recipe DR400)", ""},
 		{"D-Range Priority on, recipe without: one difference", recipes(), shot(func(s *recipe.Settings) {
 			s.DRangePriority, s.DynamicRange = []string{"Strong"}, nil
 			s.Highlight, s.Shadow = []float64{0}, []float64{0}
@@ -87,7 +87,7 @@ func TestMatch(t *testing.T) {
 			if res.Kind != tt.kind {
 				t.Fatalf("kind = %s, want %s (%+v)", res.Kind, tt.kind, res.Matches)
 			}
-			if got := Description(res, tt.shot); tt.desc != "" && got != tt.desc {
+			if got := strings.Join(Description(res, tt.shot), "\n"); tt.desc != "" && got != tt.desc {
 				t.Errorf("description = %q\nwant          %q", got, tt.desc)
 			}
 			if got := Note(res, tt.shot); !strings.Contains(got, tt.noteHave) {
@@ -192,7 +192,7 @@ func TestXTransVAdaptation(t *testing.T) {
 
 func TestShortSettingsText(t *testing.T) {
 	s := kodakGold()
-	want := "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 · Clarity -2 · " +
+	want := "DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 · Clarity -2 · " +
 		"Grain Strong Small · CCE Weak · FX Blue Off · WB Daylight +4R -5B"
 	if got := FormatSettings(&s, ShortSettings); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)

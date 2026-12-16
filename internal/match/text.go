@@ -18,29 +18,28 @@ func VariantText(c Candidate) string {
 	return t
 }
 
-// Description is the line fujitag writes to the photo's description, e.g.
-// "Recipe: Kodak Gold 200 (Classic Chrome)". See docs/requirements.md R8.
-func Description(res Result, sh *photo.Shot) string {
+// Description is what the photo's description says about the recipe, one
+// string per line: "Recipe: Kodak Gold 200 (Classic Chrome)", for a partial
+// match followed by what differs, or "Film Sim: Velvia" without a recipe. The
+// settings line comes after these. See docs/requirements.md R8.
+func Description(res Result, sh *photo.Shot) []string {
 	sim := first(sh.FilmSimulation)
-	switch res.Kind {
-	case Exact:
-		names := make([]string, len(res.Matches))
-		for i, c := range res.Matches {
-			names[i] = c.Recipe.Name
-		}
-		return fmt.Sprintf("Recipe: %s (%s)", strings.Join(names, " / "), sim)
-	case Partial:
-		c := res.Matches[0]
-		line := fmt.Sprintf("Recipe: Like %s (%s)", c.Recipe.Name, sim)
-		if len(c.Diffs) > 0 {
-			line += ", differs: " + strings.Join(c.Diffs, ", ")
-		}
-		return line
-	case None:
-		return "Film Sim: " + sim
-	default:
-		return "Film Sim: " + sim
+	if len(res.Matches) == 0 {
+		return []string{"Film Sim: " + sim}
 	}
+	names := make([]string, len(res.Matches))
+	for i, c := range res.Matches {
+		names[i] = c.Recipe.Name
+	}
+	recipeLine := strings.Join(names, " / ") + " (" + sim + ")"
+	if res.Kind != Partial {
+		return []string{"Recipe: " + recipeLine}
+	}
+	lines := []string{"Recipe: Like " + recipeLine}
+	if diffs := res.Matches[0].Diffs; len(diffs) > 0 {
+		lines = append(lines, "Differs: "+strings.Join(diffs, ", "))
+	}
+	return lines
 }
 
 // Note explains a result for a dry run: HDR shots, sparse recipes and near
@@ -76,7 +75,8 @@ const (
 	// FullSettings: "Film Simulation: Classic Chrome; Dynamic Range: DR400;
 	// ...", which recipe.ParseLines reads back.
 	FullSettings SettingsStyle = iota
-	// ShortSettings: "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 ...".
+	// ShortSettings: "DR400 · H -1.5 S +0.5 · Color +3 ...", without the
+	// film simulation.
 	ShortSettings
 )
 
@@ -88,11 +88,12 @@ func FormatSettings(s *recipe.Settings, style SettingsStyle) string {
 	return SettingsText(s)
 }
 
-// ShortSettingsText is a compact one-line form of the settings, e.g.
-// "Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 ·
+// ShortSettingsText is a compact one-line form of the settings, without the
+// film simulation, which the line above it in the description names, e.g.
+// "DR400 · H -1.5 S +0.5 · Color +3 · Sharp -2 · NR -4 ·
 // Clarity -2 · Grain Strong Small · CCE Weak · FX Blue Off · WB Daylight +4R -5B".
 func ShortSettingsText(s *recipe.Settings) string {
-	parts := []string{first(s.FilmSimulation)}
+	var parts []string
 	if len(s.DRangePriority) > 0 && s.DRangePriority[0] != "Off" {
 		parts = append(parts, "DRP "+s.DRangePriority[0])
 	} else if len(s.DynamicRange) > 0 {

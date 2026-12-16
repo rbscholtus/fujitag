@@ -7,7 +7,7 @@ What fujitag must do, and why it writes metadata where it does. The matching rul
 For every Fujifilm photo in a folder tree (JPEG, HEIF and RAF), work out which film simulation recipe it was taken with and record that where photo apps show it. By default:
 
 - **Title**: the file name and the recipe: `DSCF0001 - Kodak Gold 200 (Classic Chrome)` for an exact match, `DSCF0001 - Like Kodak Gold 200 (Classic Chrome)` for a partial match, `DSCF0001 - Velvia` when no recipe matches. Apple Photos shows the title under the thumbnails, instead of the file name.
-- **Description**: the settings, abbreviated (`Recipe: Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · …`), and for a partial match what differs (`Differs: DR800 (recipe DR400)`).
+- **Description**: the recipe (`Recipe: Kodak Gold 200 (Classic Chrome)`, or `Film Sim: Velvia` without one), for a partial match what differs (`Differs: DR800 (recipe DR400)`), and the settings, abbreviated (`Settings: DR400 · H -1.5 S +0.5 · Color +3 · …`), each on its own line.
 - **Keywords**: `Recipe: Kodak Gold 200` and `Film Sim: Classic Chrome`, for searching and smart albums.
 
 The camera records every recipe setting in the Fujifilm MakerNote, but not the name you gave the custom setting, nor which C1–C7 slot was used. Recognising the recipe from its settings is the only way.
@@ -59,7 +59,15 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 
 ## Fields
 
-- R8. **Description** (`XMP-dc:Description`, JPEG also `IPTC:Caption-Abstract`): `Recipe: Classic Chrome · DR400 · H -1.5 S +0.5 · Color +3 · …` (the settings), and for a partial match a second line `Differs: DR800 (recipe DR400)`. fujitag owns the lines starting with `Recipe:` and `Differs:` (and removes `Settings:`, `Film Sim:` and `Film Simulation:` lines from earlier versions). On a re-run it replaces them where they were and keeps any other text; new lines go at the end. If there is no XMP description, the IPTC caption is the starting text. Whether settings are written abbreviated or in full is a constant in the code (`internal/tag/output.go`): abbreviated for the description, full for `fujitag:Settings`.
+- R8. **Description** (`XMP-dc:Description`, JPEG also `IPTC:Caption-Abstract`): these lines:
+
+  ```
+  Recipe: Like Kodak Gold 200 (Classic Chrome)      "Recipe: Kodak Gold 200 (…)" if exact; "Film Sim: Velvia" without a recipe
+  Differs: DR800 (recipe DR400)                     only for a partial match
+  Settings: DR800 · H -1.5 S +0.5 · Color +3 · …    without the film simulation, which is in the first line
+  ```
+
+  fujitag owns the lines starting with `Recipe:`, `Film Sim:`, `Differs:` and `Settings:` (and removes `Film Simulation:` lines from earlier versions). On a re-run it replaces them where they were and keeps any other text; new lines go at the end. If there is no XMP description, the IPTC caption is the starting text. Whether settings are written abbreviated or in full is a constant in the code (`internal/tag/output.go`): abbreviated for the description, full for `fujitag:Settings`.
 - R8a. **Title** (`XMP-dc:Title`, JPEG also `IPTC:ObjectName`): the file name without extension, ` - `, and `Kodak Gold 200 (Classic Chrome)`, `Like Kodak Gold 200 (Classic Chrome)` or `Velvia`. The file name is kept because Apple Photos shows it when there is no title. A RAW+JPEG pair shares the name, so the JPEG and the shared sidecar get the same title. Written only when the title is empty or still holds the value fujitag wrote last time (known from the `fujitag:` fields, or by its form when those are switched off; titles without the file name, from earlier versions, are recognised too). `-force` overwrites any title.
 - R9. **Keywords**: `Recipe: Kodak Gold 200` (for exact and partial matches; one per name when recipes are identical) and `Film Sim: Classic Chrome` in `XMP-dc:Subject` (JPEG also `IPTC:Keywords`), and `Recipe|Kodak Gold 200`, `Film Sim|Classic Chrome` in `XMP-lr:HierarchicalSubject`. The prefixes let a re-run replace them without touching your own keywords; the older `Film Simulation:` prefix is recognised too.
 - R10. **fujitag fields**, on by default, skipped with `-no-fujitag-fields`. In the `fujitag` XMP namespace:
@@ -94,7 +102,7 @@ Based on the apps' documentation and user reports, and checked on a Mac with X-T
 | App | Embedded in JPEG | Embedded in HEIF | Sidecar `DSCF1234.xmp` | Shows |
 |---|---|---|---|---|
 | **FastRawViewer** | yes; uses the newer of embedded and sidecar (by `xmp:MetadataDate`) | only with *Preferences → XMP → Use XMP for HEIC/HEIF files* | yes, with the `DSCF1234.xmp` naming scheme | Title and Description (XMP panel, Filmstrip tooltip). *Checked*: a RAW+JPEG pair shown as one item uses the RAF and its sidecar `DSCF1234.xmp`, which is why `-write both` (the default) also writes that sidecar |
-| **Apple Photos** | yes, **at import only** | yes, at import | no | *Checked*: the Title under the thumbnails (*View → Metadata → Titles*), which is why the recipe is the title; Caption and Keywords in the Info window |
+| **Apple Photos** | yes, **at import only** | yes, at import | no | *Checked*: the Title under the thumbnails (*View → Metadata → Titles*), which is why the recipe is the title; Caption and Keywords in the Info window. On the **iPhone** the title isn't shown (seen during testing), which is why the description starts with the recipe |
 | **Finder Get Info / Spotlight** | yes | yes | no | *Checked*: Description and Keywords in Get Info. Gallery view shows neither and can't be set to (it shows only Finder Tags, which fujitag doesn't use). Writing keeps the file's Modified date |
 | **Lightroom Classic** | yes | yes (older versions used sidecars) | no (sidecars for raw files only) | Caption, Keywords |
 | **digiKam** | yes | yes (with its ExifTool backend) | yes (`.JPG.xmp` naming) | Caption, Tags |

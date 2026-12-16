@@ -58,19 +58,19 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	fset := flag.NewFlagSet("tag", flag.ContinueOnError)
 	f := tagFlags{cfg: match.Default}
 	fset.StringVar(&f.recipes, "recipes", filepath.Join(data, recipesFile), "recipes `file` made by \"fujitag scrape\"")
-	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; write a CSV of the matches and the changes that would be made")
-	fset.StringVar(&f.out, "out", "", "CSV `file` to write (- for standard output; default - with -dry-run, none otherwise)")
-	fset.StringVar(&f.write, "write", writeBoth, "`where` to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
-	fset.StringVar(&f.fields, "field", "title,description,keywords", "`fields` to write, comma-separated: title, description, keywords")
+	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; show what would be written, as CSV")
+	fset.StringVar(&f.out, "out", "", "save the results as a CSV `file`")
+	fset.StringVar(&f.write, "write", writeBoth, "`where` to write: both, jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
+	fset.StringVar(&f.fields, "field", "title,description,keywords", "`what` to write, separated by commas")
 	fset.BoolVar(&f.noFujitag, "no-fujitag-fields", false, "don't write the fujitag: XMP fields")
 	fset.BoolVar(&f.noCleanup, "no-cleanup", false, "don't remove fujitag's information from fields and places not written to")
-	fset.BoolVar(&f.force, "force", false, "overwrite a title fujitag didn't write (with -field title)")
-	fset.BoolVar(&f.backup, "backup", false, "keep ExifTool's _original copies of changed files")
+	fset.BoolVar(&f.force, "force", false, "also replace titles you wrote yourself")
+	fset.BoolVar(&f.backup, "backup", false, "keep a copy of each changed file (ExifTool's _original files)")
 	fset.StringVar(&f.exiftool, "exiftool", "exiftool", "ExifTool `command`")
 	fset.StringVar(&f.fromJSON, "from-json", "", "with -dry-run: read the photos' tags from this ExifTool JSON `file` (exiftool -j -n -G1) instead of running ExifTool")
 	fset.Float64Var(&f.cfg.Threshold, "threshold", f.cfg.Threshold, "highest score that still counts as a partial match")
 	fset.Float64Var(&f.cfg.Gap, "gap", f.cfg.Gap, "how many points the next best recipe must be behind for a partial match")
-	if help, err := parseFlags(fset, args, tagHelp, stdout); help || err != nil {
+	if help, err := parseFlags(fset, args, tagHelp, []string{"dry-run", "out", "write", "field", "force", "backup"}, stdout); help || err != nil {
 		return err
 	}
 	opt, err := f.options()

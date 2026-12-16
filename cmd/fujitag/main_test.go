@@ -60,8 +60,8 @@ func TestRunMatchDryRun(t *testing.T) {
 	}
 	csv := out.String()
 	for _, want := range []string{
-		"DSCF0001.JPG + .RAF,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,DSCF0001 - Kodak Gold 200 (Classic Chrome),Recipe: Classic Chrome · DR400",
-		"DSCF0002.JPG,X-T5,Velvia,none,,,,DSCF0002 - Velvia,Recipe: Velvia",
+		"DSCF0001.JPG + .RAF,X-T5,Classic Chrome,exact,Kodak Gold 200,X-Trans V,0,DSCF0001 - Kodak Gold 200 (Classic Chrome),Recipe: Kodak Gold 200 (Classic Chrome) / Settings: DR400 · ",
+		"DSCF0002.JPG,X-T5,Velvia,none,,,,DSCF0002 - Velvia,Film Sim: Velvia / Settings: ",
 	} {
 		if !strings.Contains(csv, want) {
 			t.Errorf("CSV lacks %q:\n%s", want, csv)
@@ -137,7 +137,7 @@ func TestPlanTargets(t *testing.T) {
 	if _, ok := got["DSCF0001.RAF"]; ok {
 		t.Error("RAF written")
 	}
-	if d := value(got["DSCF0001.JPG"], "XMP-dc:Description"); !strings.HasPrefix(d, "My caption\nRecipe: Classic Chrome · DR400") {
+	if d := value(got["DSCF0001.JPG"], "XMP-dc:Description"); !strings.HasPrefix(d, "My caption\nRecipe: Kodak Gold 200 (Classic Chrome)\nSettings: DR400 · ") {
 		t.Errorf("JPG description %q", d)
 	}
 	if v := value(got["DSCF0001.xmp"], "XMP-dc:Title"); v != "DSCF0001 - Kodak Gold 200 (Classic Chrome)" {
