@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -22,6 +23,27 @@ import (
 	"github.com/rbscholtus/fujitag/internal/tag"
 )
 
+const tagHelp = `Usage: fujitag tag [flags] PHOTO|FOLDER...
+
+Finds the film simulation recipe each photo was taken with, and records it as
+title, description and keywords: in the JPEG/HEIF, and in the sidecar
+DSCF1234.xmp when there is a RAF. RAF files are never changed, and your own
+titles, descriptions and keywords are kept. Folders are searched recursively.
+
+Needs ExifTool, and the recipe list made by "fujitag scrape". Flags go before
+the photos and folders.
+
+Examples:
+  fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12
+                                see what it would do; changes no photos
+  fujitag tag ~/Pictures/2026-12-12
+                                do it
+  fujitag tag -write sidecar ~/Pictures/2026-12-12
+                                only write sidecars, not the JPEG/HEIF files
+  fujitag tag -field title,keywords ~/Pictures/2026-12-12
+                                leave out the description
+`
+
 type tagFlags struct {
 	recipes, out, exiftool, fromJSON, write, fields string
 	dryRun, noCleanup, noFujitag, force, backup     bool
@@ -29,23 +51,26 @@ type tagFlags struct {
 }
 
 func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	data, err := dataDir()
+	if err != nil {
+		return err
+	}
 	fset := flag.NewFlagSet("tag", flag.ContinueOnError)
-	fset.SetOutput(stderr)
 	f := tagFlags{cfg: match.Default}
-	fset.StringVar(&f.recipes, "recipes", "recipes.json", "recipes file made by \"fujitag scrape\"")
+	fset.StringVar(&f.recipes, "recipes", filepath.Join(data, recipesFile), "recipes `file` made by \"fujitag scrape\"")
 	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; write a CSV of the matches and the changes that would be made")
-	fset.StringVar(&f.out, "out", "", "CSV file to write (- for standard output; default - with -dry-run, none otherwise)")
-	fset.StringVar(&f.write, "write", writeBoth, "where to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
-	fset.StringVar(&f.fields, "field", "title,description,keywords", "fields to write, comma-separated: title, description, keywords")
+	fset.StringVar(&f.out, "out", "", "CSV `file` to write (- for standard output; default - with -dry-run, none otherwise)")
+	fset.StringVar(&f.write, "write", writeBoth, "`where` to record the recipe: both (in the JPEG/HEIF, and in DSCF1234.xmp when there is a RAF), jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
+	fset.StringVar(&f.fields, "field", "title,description,keywords", "`fields` to write, comma-separated: title, description, keywords")
 	fset.BoolVar(&f.noFujitag, "no-fujitag-fields", false, "don't write the fujitag: XMP fields")
 	fset.BoolVar(&f.noCleanup, "no-cleanup", false, "don't remove fujitag's information from fields and places not written to")
 	fset.BoolVar(&f.force, "force", false, "overwrite a title fujitag didn't write (with -field title)")
 	fset.BoolVar(&f.backup, "backup", false, "keep ExifTool's _original copies of changed files")
-	fset.StringVar(&f.exiftool, "exiftool", "exiftool", "ExifTool command")
-	fset.StringVar(&f.fromJSON, "from-json", "", "with -dry-run: read the photos' tags from this ExifTool JSON file (exiftool -j -n -G1) instead of running ExifTool")
+	fset.StringVar(&f.exiftool, "exiftool", "exiftool", "ExifTool `command`")
+	fset.StringVar(&f.fromJSON, "from-json", "", "with -dry-run: read the photos' tags from this ExifTool JSON `file` (exiftool -j -n -G1) instead of running ExifTool")
 	fset.Float64Var(&f.cfg.Threshold, "threshold", f.cfg.Threshold, "highest score that still counts as a partial match")
 	fset.Float64Var(&f.cfg.Gap, "gap", f.cfg.Gap, "how many points the next best recipe must be behind for a partial match")
-	if err := fset.Parse(args); err != nil {
+	if help, err := parseFlags(fset, args, tagHelp, stdout); help || err != nil {
 		return err
 	}
 	opt, err := f.options()
@@ -62,6 +87,11 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		f.out = "-"
 	}
 
+	if f.fromJSON == "" {
+		if err := checkExifTool(f.exiftool); err != nil {
+			return err
+		}
+	}
 	recipes, err := loadRecipes(f.recipes)
 	if err != nil {
 		return err
@@ -101,6 +131,16 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return err
 	}
 	fmt.Fprintf(stdout, "%s; %d files changed\n", summary, len(targets))
+	return nil
+}
+
+// checkExifTool explains how to get ExifTool if it isn't there.
+func checkExifTool(command string) error {
+	if _, err := exec.LookPath(command); err != nil {
+		return fmt.Errorf(`ExifTool is needed to read and write photo metadata, but %q wasn't found.
+Install it with:  brew install exiftool
+(or see https://exiftool.org; use -exiftool if it's somewhere else)`, command)
+	}
 	return nil
 }
 
@@ -375,8 +415,11 @@ func existingSidecars(path string) []string {
 
 func loadRecipes(path string) ([]*recipe.Recipe, error) {
 	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("there is no recipe list yet: run \"fujitag scrape\" first (looked for %s)", path)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("recipes: %w (run \"fujitag scrape\" first)", err)
+		return nil, fmt.Errorf("recipes: %w", err)
 	}
 	var f scrape.File
 	if err := json.Unmarshal(data, &f); err != nil {

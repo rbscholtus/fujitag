@@ -2,47 +2,76 @@
 
 ## Install
 
-Download the binary for your Mac from the [latest release](https://github.com/rbscholtus/fujitag/releases/latest) (`darwin-arm64` for Apple silicon, `darwin-amd64` for Intel), unpack it and put it somewhere on your `PATH`, or next to your photos.
+On a Mac (Apple silicon or Intel), copy the install command from the top of the [release](https://github.com/rbscholtus/fujitag/releases) you want and paste it into Terminal. It looks like this, with the version filled in, and puts `fujitag` in the current folder:
 
-The binary isn't signed, so macOS quarantines it after downloading. Clear that once:
+```sh
+VERSION=v0.1.0-rc.1
+curl -fL "https://github.com/rbscholtus/fujitag/releases/download/$VERSION/fujitag-$VERSION-darwin-$(uname -m | sed s/x86_64/amd64/).tar.gz" | tar xz --strip-components 1 '*/fujitag'
+```
+
+You can also download the package with a browser (`darwin-arm64` for Apple silicon, `darwin-amd64` for Intel). macOS then says it can't verify fujitag, because the program isn't signed with an Apple developer account. Run this once in the unpacked folder:
 
 ```sh
 xattr -d com.apple.quarantine fujitag
 ```
 
-fujitag uses [ExifTool](https://exiftool.org) to read and write metadata (from phase B on):
+fujitag uses [ExifTool](https://exiftool.org) to read and write metadata:
 
 ```sh
 brew install exiftool
 ```
+
+You can keep `fujitag` anywhere. To run it without typing its folder, move it to a folder on your `PATH`:
+
+```sh
+sudo mkdir -p /usr/local/bin && sudo mv fujitag /usr/local/bin/
+```
+
+`fujitag <command> -h` shows examples and all flags of a command.
+
+## Where fujitag keeps its files
+
+In `~/.fujitag`, whatever folder you run it from:
+
+| File | |
+|---|---|
+| `recipes.json` | the recipe list, made by `fujitag scrape` |
+| `scrape-report.md` | the report of the last scrape |
+| `extra-urls.txt` | yours to edit: more articles to read, and corrected recipe names |
+| `skip-urls.txt` | yours to edit: articles never to read |
+| `cache/` | saved article pages |
+
+`fujitag scrape` creates the two lists with a few defaults if they aren't there, and never changes them after that. Empty a list to turn it off; delete it to get the defaults back at the next scrape. New defaults in a later release therefore don't reach a list you already have.
+
+To use other places, see the flags below.
 
 ## fujitag scrape
 
 Builds `recipes.json` from Fuji X Weekly. Run it once, and again when new recipes you use have been published.
 
 ```sh
-fujitag scrape --limit 3      # try it on three articles first
+fujitag scrape -limit 3       # try it on three articles first
 fujitag scrape                # all of them (~300 articles, about 15 minutes the first time)
 ```
 
 What it does:
 
 1. Reads the listing pages for article links (default: the [X-Trans V](https://fujixweekly.com/fujifilm-x-trans-v-recipes/) and [X-Trans IV](https://fujixweekly.com/fujifilm-x-trans-iv-recipes/) recipe indexes, because many photos on newer cameras are taken with X-Trans IV recipes too).
-2. Adds the articles in `extra-urls.txt`: recipes you use that aren't on a listing. One URL per line, optionally `URL | Recipe name`; for an article that *is* on a listing, the name replaces the article's, which is how spelling mistakes in titles are fixed (it ships with "Kodak Porta 160" → "Kodak Portra 160"). Leaves out the articles in `skip-urls.txt` (same format), for recipes you don't want recognised; it ships with the "Can AI Make a Fujifilm Recipe?" article, the two 14-recipe overviews and three old double-exposure recipes.
-3. Fetches each article politely: it checks robots.txt, waits 3 seconds between requests, and keeps every page in `.cache/fujixweekly/`. Later runs read the cache; only the listings are fetched again.
+2. Adds the articles in `extra-urls.txt`: recipes you use that aren't on a listing. One URL per line, optionally `URL | Recipe name`; for an article that *is* on a listing, the name replaces the article's, which is how spelling mistakes in titles are fixed (the defaults have "Kodak Porta 160" → "Kodak Portra 160"). Leaves out the articles in `skip-urls.txt` (same format), for recipes you don't want recognised; the defaults are the "Can AI Make a Fujifilm Recipe?" article, the two 14-recipe overviews and three old double-exposure recipes.
+3. Fetches each article politely: it checks robots.txt, waits 3 seconds between requests, and keeps every page in `~/.fujitag/cache/`. Later runs read the cache; only the listings are fetched again.
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...), works out which sensors each one is for, and merges versions of the same recipe into one recipe with variants. See [recipes.md](recipes.md).
-5. Writes `recipes.json` and `scrape-report.md`.
+5. Writes `recipes.json` and `scrape-report.md` in `~/.fujitag`.
 
 Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), recipes with several variants (check that they really are the same recipe), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings (older recipes that only lack FX Blue, Clarity or grain size, which older cameras don't have, are counted rather than listed), different recipes with identical settings, the number of recipes per film simulation and per sensor, and a table of all recipes (name, film simulation, sensors, article links).
 
 | Flag | Default | |
 |---|---|---|
 | `-listing URL` | the X-Trans V and IV listings | listing page to read; repeat for several (replaces the defaults) |
-| `-extra FILE` | `extra-urls.txt` | more articles and name corrections; skipped if the default file is missing |
-| `-skip FILE` | `skip-urls.txt` | articles never to read; skipped if the default file is missing |
-| `-cache DIR` | `.cache/fujixweekly` | saved pages |
-| `-out FILE` | `recipes.json` | |
-| `-report FILE` | `scrape-report.md` | |
+| `-extra FILE` | `~/.fujitag/extra-urls.txt` | more articles and name corrections; the default file is created if missing |
+| `-skip FILE` | `~/.fujitag/skip-urls.txt` | articles never to read; the default file is created if missing |
+| `-cache DIR` | `~/.fujitag/cache` | saved pages |
+| `-out FILE` | `~/.fujitag/recipes.json` | |
+| `-report FILE` | `~/.fujitag/scrape-report.md` | |
 | `-refresh` | off | fetch articles again even if cached |
 | `-offline` | off | use only the cache, never fetch |
 | `-limit N` | 0 (all) | read at most N articles |
@@ -55,13 +84,13 @@ The scraped recipes and saved pages are for your own use. Don't publish them: th
 Shows what the parser finds in saved pages, for checking a page the report flagged:
 
 ```sh
-fujitag parse .cache/fujixweekly/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe.html
+fujitag parse ~/.fujitag/cache/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe.html
 fujitag parse -lines FILE.html    # the text lines the parser sees
 ```
 
 ## fujitag tag
 
-Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in the shared sidecar `DSCF1234.xmp`. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, so re-running is quick and safe. `fujitag match` is the same command.
+Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in the shared sidecar `DSCF1234.xmp`. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, also after updating fujitag, so re-running is quick and safe. `fujitag match` is the same command.
 
 Try it with `-dry-run` first: it changes nothing and writes a CSV of what it found and what it would change.
 
@@ -84,7 +113,7 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 | `-no-cleanup` | off | don't remove fujitag's information from other fields and places |
 | `-force` | off | overwrite a title fujitag didn't write |
 | `-backup` | off | keep ExifTool's `_original` copies |
-| `-recipes` | `recipes.json` | made by `fujitag scrape` |
+| `-recipes` | `~/.fujitag/recipes.json` | made by `fujitag scrape` |
 | `-exiftool` | `exiftool` | ExifTool command |
 | `-from-json` | | with `-dry-run`: read ExifTool JSON instead of running ExifTool |
 | `-threshold` | `2` | highest score that still counts as a partial match |
@@ -94,14 +123,16 @@ The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera
 
 ## fujitag version
 
-Prints the version.
+Prints the version. Release binaries have the version of their git tag; a binary you build yourself says `dev`.
 
 ## Development
 
 ```sh
 go test ./...
 golangci-lint run ./...
-go run ./cmd/fujitag scrape --limit 3
+go run ./cmd/fujitag scrape -limit 3
 ```
 
-Releases: push a tag `vX.Y.Z`; the release workflow builds the macOS (and Linux) binaries and attaches them to a GitHub release.
+The test that writes metadata needs ExifTool: it is skipped without it, but fails in CI.
+
+Releases: push a tag `vX.Y.Z`; the release workflow builds the macOS (and Linux) binaries and attaches them to a GitHub release, with the install instructions from `.github/release-notes.md` above the list of changes. A tag with a `-`, such as `v0.1.0-rc.1`, becomes a pre-release. If the default article lists (`internal/scrape/*-urls.txt`) changed, say so in the release notes: existing users keep their own lists.

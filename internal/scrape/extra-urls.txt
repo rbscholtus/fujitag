@@ -4,6 +4,9 @@
 # One URL per line, optionally followed by "| Recipe name". Lines starting
 # with # are ignored.
 #
+# This file is yours to edit: fujitag created it and never changes it. Empty it
+# to turn it off; delete it to get the defaults back at the next scrape.
+#
 # - A URL that isn't on a listing page is read as well: use this for recipes
 #   you shoot that the listings don't include.
 # - A URL that is on a listing page is read once; the name given here replaces

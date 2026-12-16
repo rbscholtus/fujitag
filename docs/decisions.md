@@ -125,3 +125,21 @@ A photo with all of a recipe's settings but another film simulation (e.g. a C sl
 The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweekly.com, politely (few requests, 3 s apart, cached), and stays on the user's machine. Scraped pages and `recipes.json` are never committed or published. Recipes published for several sensors are stored once, with a variant per sensor.
 
 **Considered.** Reading the Fuji X Weekly app's data or publishing a shared recipe database: rejected, as that content isn't ours to redistribute.
+
+## Program and releases
+
+### D17. fujitag's files are in `~/.fujitag`; the article lists are the user's (2026-12-16)
+
+**Decision.** The recipe list, report, saved pages and the two article lists are in `~/.fujitag`. `fujitag scrape` creates `extra-urls.txt` and `skip-urls.txt` there with defaults if they are missing, says so, and never changes them again.
+
+**Why.** The program can be anywhere and run from any folder. The user can see and edit exactly what is applied: emptying a list turns it off, deleting it brings the defaults back.
+
+**Considered.** Defaults built into the program and always applied, with the user's lists added to them: new defaults would reach everyone, but it would be hidden behaviour the user can't see or switch off.
+
+**Replaces.** All files were in the current folder, and a missing article list was ignored without a message, so running fujitag from another folder lost the defaults.
+
+### D18. A new version alone doesn't rewrite photos (2026-12-16)
+
+**Decision.** `fujitag:Version` is only updated when something else in the file changes, or when the file has none.
+
+**Why.** Otherwise every update of fujitag would rewrite every tagged photo, and backups would copy them all again, without changing anything a user sees.

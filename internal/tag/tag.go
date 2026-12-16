@@ -30,8 +30,11 @@ const (
 // FujitagFields are the fujitag: XMP fields, in the order they are written.
 var FujitagFields = []string{
 	"FilmSimulation", "Recipe", "Variant", "Match", "Score",
-	"Differences", "RecipeURL", "Settings", "Version",
+	"Differences", "RecipeURL", "Settings", versionField,
 }
+
+// versionField records the fujitag version that last changed the file.
+const versionField = "Version"
 
 // Kind is the kind of file a target is.
 type Kind int
@@ -199,7 +202,13 @@ func Plan(kind Kind, cur Fields, want *Output, opt Options) (changes []Change, n
 	switch {
 	case want != nil && opt.Fujitag:
 		for _, k := range FujitagFields {
-			set("XMP-fujitag:"+k, cur.Fujitag[k], want.Fujitag[k])
+			if k != versionField {
+				set("XMP-fujitag:"+k, cur.Fujitag[k], want.Fujitag[k])
+			}
+		}
+		// A new fujitag version alone is no reason to rewrite the file.
+		if len(changes) > 0 || cur.Fujitag[versionField] == "" {
+			set("XMP-fujitag:"+versionField, cur.Fujitag[versionField], want.Fujitag[versionField])
 		}
 	case len(cur.Fujitag) > 0 && (opt.Cleanup || want != nil):
 		changes = append(changes, Change{Tag: "XMP-fujitag:all"})

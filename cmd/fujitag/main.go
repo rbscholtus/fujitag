@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -35,7 +36,34 @@ Usage:
                                 change nothing; show matches and changes as CSV
   fujitag version               print the version
 
-Run "fujitag <command> -h" for the flags of a command.
+Run "fujitag <command> -h" for help on a command: examples and flags.
+Recipes, article lists and saved pages are kept in ~/.fujitag.
+`
+
+const scrapeHelp = `Usage: fujitag scrape [flags]
+
+Builds your recipe list from the recipes published on Fuji X Weekly. Run it
+once before "fujitag tag", and again when there are new recipes you use. The
+first run reads about 300 articles and takes about 15 minutes; later runs only
+fetch what is new.
+
+Everything is kept in ~/.fujitag. Two files there are yours to edit:
+  extra-urls.txt   more articles to read, and corrected recipe names
+  skip-urls.txt    articles never to read
+scrape creates them with a few defaults if they don't exist.
+
+Examples:
+  fujitag scrape -limit 3       try it on three articles first
+  fujitag scrape                read all articles
+`
+
+const parseHelp = `Usage: fujitag parse [flags] FILE.html...
+
+Shows the recipes found in saved article pages, as JSON. Useful for checking a
+page that the scrape report flagged.
+
+Example:
+  fujitag parse ~/.fujitag/cache/2023_10_24_kodak-gold-200*.html
 `
 
 func main() {
@@ -61,13 +89,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "scrape":
 		return cmdScrape(ctx, args[1:], stdout, stderr)
 	case "parse":
-		return cmdParse(args[1:], stdout, stderr)
+		return cmdParse(args[1:], stdout)
 	case "tag", "match":
 		return cmdTag(ctx, args[1:], stdout, stderr)
 	case "version", "-v", "--version":
 		fmt.Fprintln(stdout, "fujitag", version)
 		return nil
 	case "help", "-h", "--help":
+		if args[0] == "help" && len(args) > 1 {
+			return run(ctx, []string{args[1], "-h"}, stdout, stderr)
+		}
 		fmt.Fprint(stdout, usage)
 		return nil
 	default:
@@ -77,55 +108,43 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 }
 
 func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	dir, err := dataDir()
+	if err != nil {
+		return err
+	}
 	fs := flag.NewFlagSet("scrape", flag.ContinueOnError)
-	fs.SetOutput(stderr)
 	var listings stringList
-	fs.Var(&listings, "listing", "listing page to read article links from (repeatable; default: the X-Trans V and X-Trans IV recipe indexes)")
-	extras := fs.String("extra", "extra-urls.txt", "file with more article URLs, one per line, optionally \"URL | Name\" (skipped if missing)")
-	skipFile := fs.String("skip", "skip-urls.txt", "file with article URLs never to read, one per line (skipped if missing)")
-	cacheDir := fs.String("cache", ".cache/fujixweekly", "directory for saved article pages")
-	out := fs.String("out", "recipes.json", "recipes file to write")
-	report := fs.String("report", "scrape-report.md", "report file to write")
+	fs.Var(&listings, "listing", "listing page `URL` to read article links from (repeatable; default: the X-Trans V and X-Trans IV recipe indexes)")
+	extras := fs.String("extra", filepath.Join(dir, "extra-urls.txt"), "`file` with more article URLs, one per line, optionally \"URL | Name\"")
+	skipFile := fs.String("skip", filepath.Join(dir, "skip-urls.txt"), "`file` with article URLs never to read, one per line")
+	cacheDir := fs.String("cache", filepath.Join(dir, "cache"), "`folder` for saved article pages")
+	out := fs.String("out", filepath.Join(dir, recipesFile), "recipes `file` to write")
+	report := fs.String("report", filepath.Join(dir, "scrape-report.md"), "report `file` to write")
 	refresh := fs.Bool("refresh", false, "fetch articles again even if they are cached")
 	offline := fs.Bool("offline", false, "use only cached pages; never fetch")
 	limit := fs.Int("limit", 0, "read at most this many articles (0 = all)")
 	delay := fs.Duration("delay", 3*time.Second, "minimum time between requests to the site")
-	if err := fs.Parse(args); err != nil {
+	if help, err := parseFlags(fs, args, scrapeHelp, stdout); help || err != nil {
 		return err
 	}
 	if len(listings) == 0 {
 		listings = slices.Clone(scrape.DefaultListings)
 	}
 
-	var extraList []scrape.Extra
-	switch f, err := os.Open(*extras); {
-	case err == nil:
-		extraList, err = scrape.ParseExtras(f)
-		_ = f.Close()
-		if err != nil {
-			return fmt.Errorf("%s: %w", *extras, err)
-		}
-	case errors.Is(err, os.ErrNotExist) && !isSet(fs, "extra"):
-		// The default file is optional.
-	default:
-		return fmt.Errorf("extra urls: %w", err)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return fmt.Errorf("data folder: %w", err)
 	}
-
-	var skip []string
-	switch f, err := os.Open(*skipFile); {
-	case err == nil:
-		skipList, err := scrape.ParseExtras(f)
-		_ = f.Close()
-		if err != nil {
-			return fmt.Errorf("%s: %w", *skipFile, err)
-		}
-		for _, e := range skipList {
-			skip = append(skip, e.URL)
-		}
-	case errors.Is(err, os.ErrNotExist) && !isSet(fs, "skip"):
-		// The default file is optional.
-	default:
-		return fmt.Errorf("skip urls: %w", err)
+	extraList, err := articleList(*extras, scrape.DefaultExtras, isSet(fs, "extra"), stderr)
+	if err != nil {
+		return err
+	}
+	skipList, err := articleList(*skipFile, scrape.DefaultSkip, isSet(fs, "skip"), stderr)
+	if err != nil {
+		return err
+	}
+	skip := make([]string, 0, len(skipList))
+	for _, e := range skipList {
+		skip = append(skip, e.URL)
 	}
 
 	res, err := scrape.Run(ctx, scrape.Options{
@@ -158,11 +177,10 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	return nil
 }
 
-func cmdParse(args []string, stdout, stderr io.Writer) error {
+func cmdParse(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("parse", flag.ContinueOnError)
-	fs.SetOutput(stderr)
 	lines := fs.Bool("lines", false, "print the extracted text lines instead of the recipes")
-	if err := fs.Parse(args); err != nil {
+	if help, err := parseFlags(fs, args, parseHelp, stdout); help || err != nil {
 		return err
 	}
 	if fs.NArg() == 0 {
@@ -201,6 +219,23 @@ func cmdParse(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// parseFlags parses a command's flags. For -h it prints the command's help to
+// stdout and returns true: there is nothing left to do.
+func parseFlags(fs *flag.FlagSet, args []string, help string, stdout io.Writer) (bool, error) {
+	fs.SetOutput(io.Discard) // the flag package would print errors and all flags itself
+	err := fs.Parse(args)
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintf(stdout, "%s\nFlags:\n", help)
+		fs.SetOutput(stdout)
+		fs.PrintDefaults()
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%s: %w (run \"fujitag %s -h\" for help)", fs.Name(), err, fs.Name())
+	}
+	return false, nil
 }
 
 type stringList []string

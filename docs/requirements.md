@@ -74,7 +74,7 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
   | `Differences` | `Clarity 0 (recipe −2)` |
   | `RecipeURL` | the article it came from |
   | `Settings` | the photo's full settings, `Film Simulation: Classic Chrome; Dynamic Range: DR400; Highlight: -1.5; …`, in the same form as Fuji X Weekly articles |
-  | `Version` | the fujitag version that wrote them |
+  | `Version` | the fujitag version that last changed the file; a newer version alone is no reason to rewrite it |
 
   The namespace is `https://github.com/rbscholtus/fujitag/ns/1.0/`, defined in an ExifTool config built into fujitag (`internal/tag/fujitag.config`; use it with `exiftool -config` to read the fields yourself). `Settings` records the photo's settings themselves, so they can be read without decoding the MakerNote again, and a later fujitag (or another tool) can re-match without the original camera data.
 - R11. `XMP-xmp:MetadataDate` is set to the time of writing, so FastRawViewer prefers it over an older sidecar.
@@ -85,7 +85,7 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 - R13. Re-running is safe and quick: files whose fields already have the right values are skipped.
 - R14. ExifTool runs once to read and once to write (an argument file), not once per photo.
 - R15. Works offline after the one-time scrape; only `fujitag scrape` uses the network.
-- R16. The recipe list is personal: scraped pages and `recipes.json` stay on the user's machine and are never committed or published.
+- R16. The recipe list is personal: scraped pages and `recipes.json` stay on the user's machine, in `~/.fujitag`, and are never committed or published.
 
 ## Which apps read what
 
@@ -108,6 +108,6 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, `-dry-run` CSV; checked on reference shots | done |
 | C | Writing title, description and keywords and the fujitag fields, in the JPEG/HEIF and the shared sidecar, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | done; checked in Apple Photos, FastRawViewer and Finder |
-| Test | 1–2 weeks of real shooting: every result checked in the apps, matching rules tuned, docs reviewed for new users | next |
-| Release | First GitHub release with macOS binaries; announced (r/fujifilm, Fuji X Weekly community, film simulation groups) to get feedback | after testing |
+| Test | 1–2 weeks of real shooting: every result checked in the apps, matching rules tuned, docs reviewed for new users. Done with a release candidate, `v0.1.0-rc.1` | next |
+| Release | `v0.1.0`: first full GitHub release, with macOS binaries; announced (r/fujifilm, Fuji X Weekly community, film simulation groups) to get feedback | after testing |
 | D | Apple Photos: update photos already in the library through `osxphotos`. Only needed for photos imported before they were tagged | maybe, later |

@@ -1,6 +1,7 @@
 package tag
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -204,6 +205,32 @@ func find(changes []Change, tag string) *Change {
 		}
 	}
 	return nil
+}
+
+// A file isn't rewritten only because a newer fujitag looks at it, but any
+// other change records the version that made it.
+func TestPlanVersion(t *testing.T) {
+	opt := Options{Fields: []string{FieldTitle}, Fujitag: true}
+	want := output()
+	want.Fujitag["Version"] = "v0.2.0"
+	written := func(version string) Fields {
+		f := Fields{Title: want.Title, Fujitag: maps.Clone(want.Fujitag)}
+		f.Fujitag["Version"] = version
+		return f
+	}
+	const versionTag = "XMP-fujitag:Version"
+
+	if ch, _ := Plan(Sidecar, written("v0.1.0"), want, opt); len(ch) != 0 {
+		t.Errorf("only the version differs: changes %v", tagsOf(ch))
+	}
+	if ch, _ := Plan(Sidecar, written(""), want, opt); !slices.Equal(valueOf(ch, versionTag), []string{"v0.2.0"}) {
+		t.Errorf("no version yet: changes %v", tagsOf(ch))
+	}
+	old := written("v0.1.0")
+	old.Fujitag["Recipe"] = "Old"
+	if ch, _ := Plan(Sidecar, old, want, opt); !slices.Equal(valueOf(ch, versionTag), []string{"v0.2.0"}) {
+		t.Errorf("recipe changed: changes %v", tagsOf(ch))
+	}
 }
 
 func TestSafe(t *testing.T) {
