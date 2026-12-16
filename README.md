@@ -27,17 +27,18 @@ Pre-release.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, dry-run CSV | done |
 | C | Writing title, description, keywords and fujitag fields; RAF sidecars; cleanup | done |
-| Test | 1–2 weeks of real shooting, checked in Apple Photos, FastRawViewer and Finder; docs reviewed | next |
-| Release | First GitHub release (macOS binaries), announced to get feedback | after testing |
+| Test | 1–2 weeks of real shooting, checked in Apple Photos, FastRawViewer and Finder; docs reviewed. Done with a release candidate, `v0.1.0-rc.1` | next |
+| Release | `v0.1.0` on GitHub (macOS binaries), announced to get feedback | after testing |
 | D | Apple Photos library updates through `osxphotos` (only needed for photos imported before tagging) | maybe, later |
 
 ## Quick start
 
+Install fujitag with the command at the top of the [release page](https://github.com/rbscholtus/fujitag/releases). If you download it with a browser instead, macOS blocks it until you run `xattr -d com.apple.quarantine fujitag` once; see [Usage](docs/usage.md#install).
+
 ```sh
 brew install exiftool
-xattr -d com.apple.quarantine fujitag     # once, after downloading a release
-fujitag scrape --limit 3                  # try a few articles
-fujitag scrape                            # build recipes.json + scrape-report.md
+fujitag scrape -limit 3                   # try a few articles
+fujitag scrape                            # build the recipe list in ~/.fujitag
 fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would write; changes nothing
 fujitag tag ~/Pictures/2026-12-12                                 # write it
 ```

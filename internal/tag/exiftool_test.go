@@ -14,10 +14,14 @@ import (
 )
 
 // TestExifToolRoundTrip writes with the real ExifTool, reads back, and checks
-// that a second run changes nothing. Skipped when ExifTool isn't installed.
+// that a second run changes nothing. Skipped when ExifTool isn't installed, except
+// in CI, where that means the workflow is broken.
 func TestExifToolRoundTrip(t *testing.T) {
 	et, err := exec.LookPath("exiftool")
 	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("exiftool not installed: writing can't be tested")
+		}
 		t.Skip("exiftool not installed")
 	}
 	dir := t.TempDir()

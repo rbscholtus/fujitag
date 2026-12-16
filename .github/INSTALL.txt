@@ -1,0 +1,24 @@
+fujitag for macOS
+=================
+
+If you downloaded this with a browser, macOS will say it can't verify fujitag,
+because the program isn't signed with an Apple developer account.
+Open Terminal, go to this folder, and run this once:
+
+    xattr -d com.apple.quarantine fujitag
+
+fujitag also needs ExifTool:
+
+    brew install exiftool
+
+Then try:
+
+    ./fujitag scrape -limit 3
+    ./fujitag -h
+
+To run it from any folder, move fujitag to a folder on your PATH:
+
+    sudo mkdir -p /usr/local/bin
+    sudo mv fujitag /usr/local/bin/
+
+More: https://github.com/rbscholtus/fujitag

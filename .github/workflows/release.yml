@@ -1,6 +1,7 @@
 name: release
 
 # Push a tag such as v0.1.0 to build the binaries and publish a GitHub release.
+# A tag with a "-", such as v0.1.0-rc.1, is published as a pre-release.
 on:
   push:
     tags: ["v*"]
@@ -16,6 +17,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y libimage-exiftool-perl
       - run: go test ./...
       - name: Build
         env:
@@ -29,11 +31,20 @@ jobs:
             GOOS=$os GOARCH=$arch go build -trimpath \
               -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
               -o "dist/$name/fujitag" ./cmd/fujitag
-            cp README.md LICENSE extra-urls.txt skip-urls.txt "dist/$name/"
+            cp README.md LICENSE "dist/$name/"
+            if [ "$os" = darwin ]; then cp .github/INSTALL.txt "dist/$name/"; fi
             tar -C dist -czf "dist/$name.tar.gz" "$name"
           done
           (cd dist && sha256sum ./*.tar.gz > SHA256SUMS)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS --generate-notes --verify-tag
+        run: |
+          # The install instructions go above the generated list of changes.
+          sed "s/VERSION/$GITHUB_REF_NAME/g" .github/release-notes.md > dist/notes.md
+          flags=()
+          case "$GITHUB_REF_NAME" in
+            *-*) flags=(--prerelease --latest=false) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS \
+            --verify-tag --notes-file dist/notes.md --generate-notes "${flags[@]}"
