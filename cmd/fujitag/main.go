@@ -124,7 +124,7 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	offline := fs.Bool("offline", false, "use only cached pages; never fetch")
 	limit := fs.Int("limit", 0, "read at most `N` articles (0 = all)")
 	delay := fs.Duration("delay", 3*time.Second, "minimum time between requests to the site")
-	if help, err := parseFlags(fs, args, scrapeHelp, []string{"limit", "refresh"}, stdout); help || err != nil {
+	if help, err := parseFlags(fs, args, scrapeHelp, []string{"limit", "refresh", "listing", "delay"}, stdout); help || err != nil {
 		return err
 	}
 	if len(listings) == 0 {

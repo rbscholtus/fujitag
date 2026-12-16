@@ -27,7 +27,7 @@ Pre-release.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, dry-run CSV | done |
 | C | Writing title, description, keywords and fujitag fields; RAF sidecars; cleanup | done |
-| Test | 1–2 weeks of real shooting, checked in Apple Photos, FastRawViewer and Finder; docs reviewed. Done with a release candidate, `v0.1.0-rc.1` | in progress, since 2026-12-16 |
+| Test | 1–2 weeks of real shooting, checked in Apple Photos, FastRawViewer and Finder; docs reviewed. Done with release candidates (`v0.1.0-rc.N`) | in progress, since 2026-12-16 |
 | Release | `v0.1.0` on GitHub (macOS binaries), announced to get feedback | after testing |
 | D | Apple Photos library updates through `osxphotos` (only needed for photos imported before tagging) | maybe, later |
 

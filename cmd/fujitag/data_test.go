@@ -89,7 +89,7 @@ func TestHelp(t *testing.T) {
 	}
 
 	// -h shows the everyday flags, -help-all every flag.
-	for _, cmd := range []struct{ name, everyday, advanced string }{{"tag", "-dry-run", "-threshold"}, {"scrape", "-limit", "-listing"}} {
+	for _, cmd := range []struct{ name, everyday, advanced string }{{"tag", "-dry-run", "-threshold"}, {"scrape", "-listing", "-cache"}} {
 		var short, all bytes.Buffer
 		if err := errors.Join(
 			run(context.Background(), []string{cmd.name, "-h"}, &short, io.Discard),
