@@ -108,6 +108,6 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, `-dry-run` CSV; checked on reference shots | done |
 | C | Writing title, description and keywords and the fujitag fields, in the JPEG/HEIF and the shared sidecar, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | done; checked in Apple Photos, FastRawViewer and Finder |
-| Test | 1–2 weeks of real shooting: every result checked in the apps, matching rules tuned, docs reviewed for new users. Done with a release candidate, `v0.1.0-rc.1` | next |
+| Test | 1–2 weeks of real shooting: every result checked in the apps, matching rules tuned, docs reviewed for new users. Done with a release candidate, `v0.1.0-rc.1` | in progress, since 2026-12-16 |
 | Release | `v0.1.0`: first full GitHub release, with macOS binaries; announced (r/fujifilm, Fuji X Weekly community, film simulation groups) to get feedback | after testing |
 | D | Apple Photos: update photos already in the library through `osxphotos`. Only needed for photos imported before they were tagged | maybe, later |
