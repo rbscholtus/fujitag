@@ -13,12 +13,12 @@ permissions:
 
 jobs:
   test:
-    # macOS is what most users run, and its file system ignores case, which
-    # matters for sidecar names (.xmp and .XMP).
+    # macOS only in the weekly run: its runners can be unavailable for a long
+    # time. The release workflow always tests on macOS before publishing.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

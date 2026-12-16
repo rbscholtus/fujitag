@@ -133,6 +133,6 @@ golangci-lint run ./...
 go run ./cmd/fujitag scrape -limit 3
 ```
 
-The test that writes metadata needs ExifTool: it is skipped without it, but fails in CI.
+The test that writes metadata needs ExifTool: it is skipped without it, but fails in CI. Every push is tested on Linux; macOS is tested weekly and before every release, because GitHub's macOS runners can be unavailable for a long time.
 
-Releases: push a tag `vX.Y.Z`; the release workflow builds the macOS (and Linux) binaries and attaches them to a GitHub release, with the install instructions from `.github/release-notes.md` above the list of changes. A tag with a `-`, such as `v0.1.0-rc.1`, becomes a pre-release. If the default article lists (`internal/scrape/*-urls.txt`) changed, say so in the release notes: existing users keep their own lists.
+Releases: push a tag `vX.Y.Z`; the release workflow runs the tests on Linux and macOS, builds the macOS (and Linux) binaries and attaches them to a GitHub release (if the macOS test found no runner, run the failed job again), with the install instructions from `.github/release-notes.md` above the list of changes. A tag with a `-`, such as `v0.1.0-rc.1`, becomes a pre-release. If the default article lists (`internal/scrape/*-urls.txt`) changed, say so in the release notes: existing users keep their own lists.
