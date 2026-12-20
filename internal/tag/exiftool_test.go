@@ -114,4 +114,30 @@ func TestExifToolRoundTrip(t *testing.T) {
 	if _, err := os.Stat(side); !os.IsNotExist(err) {
 		t.Errorf("sidecar still there: %v", err)
 	}
+
+	// The shared DSCF0001.xmp of earlier versions, with the user's rating,
+	// moves to the photo's own sidecar while fujitag's parts are removed.
+	shared := filepath.Join(dir, "DSCF0001.xmp")
+	ch, _ = Plan(Sidecar, Fields{}, o, opt)
+	apply(Target{Path: shared, Kind: Sidecar, Changes: append(ch, Change{Tag: "XMP-xmp:Rating", Values: []string{"3"}})})
+	ch, _ = Plan(Sidecar, read(shared), nil, opt)
+	apply(Target{Path: shared, Kind: Sidecar, Changes: ch, Rename: filepath.Base(side)})
+	if _, err := os.Stat(shared); !os.IsNotExist(err) {
+		t.Errorf("shared sidecar still there: %v", err)
+	}
+	objs, err = photo.ReadExifTool(ctx, et, cfg, ReadTags, []string{side})
+	if err != nil || len(objs) != 1 || objs[0]["XMP-xmp:Rating"] != 3.0 || len(ReadFields(objs[0]).Fujitag) != 0 {
+		t.Errorf("moved sidecar: %v %v", objs, err)
+	}
+
+	// ExifTool never renames over an existing file.
+	if err := os.WriteFile(shared, []byte("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply(ctx, et, cfg, []Target{{Path: shared, Kind: Sidecar, Rename: filepath.Base(side)}}, false); err == nil {
+		t.Error("renamed over an existing sidecar")
+	}
+	if objs, _ := photo.ReadExifTool(ctx, et, cfg, ReadTags, []string{side}); len(objs) != 1 || objs[0]["XMP-xmp:Rating"] != 3.0 {
+		t.Errorf("existing sidecar changed: %v", objs)
+	}
 }

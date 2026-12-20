@@ -20,6 +20,10 @@ type Target struct {
 	// Delete: the target is a sidecar with nothing left in it once
 	// fujitag's parts are removed, so the file is deleted instead.
 	Delete bool
+	// Rename is a new name for a sidecar, in the same folder, given while
+	// it's written: the shared DSCF1234.xmp of earlier versions moves to
+	// DSCF1234.RAF.xmp. ExifTool never renames over an existing file.
+	Rename string
 }
 
 // WriteConfig saves the ExifTool config in dir and returns its path.
@@ -53,6 +57,9 @@ func (t Target) Args(backup bool) []string {
 		for _, v := range c.Values {
 			args = append(args, "-"+c.Tag+"="+escape(v))
 		}
+	}
+	if t.Rename != "" {
+		args = append(args, "-FileName="+t.Rename)
 	}
 	return append(args, t.Path, "-execute")
 }
@@ -109,7 +116,9 @@ func Apply(ctx context.Context, exiftool, configPath string, targets []Target, b
 
 // housekeeping are XMP tags that say nothing about the photo: a sidecar
 // holding only these (and fujitag's own data) is empty.
-var housekeeping = []string{"XMP-x:XMPToolkit", "XMP-xmp:MetadataDate"}
+var housekeeping = []string{"XMP-x:XMPToolkit", "XMP-xmp:MetadataDate",
+	"XMP-photoshop:SidecarForExtension", // FastRawViewer's note of the file it belongs to
+}
 
 // LeavesEmpty reports whether a sidecar, read as obj (with XMP:all), has no
 // XMP data left once the changes, which only remove fujitag's parts, are
@@ -132,20 +141,26 @@ func LeavesEmpty(obj map[string]any, changes []Change) bool {
 }
 
 // Safe refuses what fujitag must never do: write to (or delete) a RAF or a
-// photo, or write a recipe into a shared sidecar (DSCF1234.xmp) that has no
-// RAF, JPEG or HEIF next to it. Only sidecars are ever deleted.
+// photo, rename anything but a sidecar (or out of its folder), or write a
+// recipe into a sidecar whose file doesn't exist: DSCF1234.RAF.xmp needs
+// DSCF1234.RAF, and DSCF1234.xmp (earlier versions) a RAF, JPEG or HEIF.
+// Only sidecars are ever deleted or renamed.
 func Safe(t Target) error {
 	ext := filepath.Ext(t.Path)
 	if strings.EqualFold(ext, ".raf") {
 		return errors.New("refusing to write to a RAF file: " + t.Path)
 	}
-	if t.Delete && !strings.EqualFold(ext, ".xmp") {
+	if t.Delete && !isXMP(t.Path) {
 		return errors.New("refusing to delete a file that isn't a sidecar: " + t.Path)
 	}
-	if t.Delete || !strings.EqualFold(ext, ".xmp") || IsPhotoExt(filepath.Ext(strings.TrimSuffix(t.Path, ext))) {
-		return nil
+	path := t.Path
+	if t.Rename != "" {
+		if t.Delete || !isXMP(t.Path) || !isXMP(t.Rename) || filepath.Base(t.Rename) != t.Rename {
+			return fmt.Errorf("refusing to rename %s to %s: only a sidecar is renamed, within its folder", t.Path, t.Rename)
+		}
+		path = filepath.Join(filepath.Dir(t.Path), t.Rename)
 	}
-	if HasShot(strings.TrimSuffix(t.Path, ext)) {
+	if t.Delete || !isXMP(path) || sidecarHasFile(path) {
 		return nil
 	}
 	for _, c := range t.Changes {
@@ -157,11 +172,24 @@ func Safe(t Target) error {
 				slices.ContainsFunc(strings.Split(v, "\n"), IsOwnLine) ||
 				(strings.HasSuffix(c.Tag, ":Title") && v != "")
 			if bad {
-				return fmt.Errorf("refusing to write a recipe to %s: there is no photo it belongs to", t.Path)
+				return fmt.Errorf("refusing to write a recipe to %s: there is no photo it belongs to", path)
 			}
 		}
 	}
 	return nil
+}
+
+func isXMP(path string) bool { return strings.EqualFold(filepath.Ext(path), ".xmp") }
+
+// sidecarHasFile reports whether the file a sidecar belongs to exists:
+// DSCF1234.RAF for DSCF1234.RAF.xmp, a RAF, JPEG or HEIF for DSCF1234.xmp.
+func sidecarHasFile(path string) bool {
+	owner := strings.TrimSuffix(path, filepath.Ext(path))
+	if e := filepath.Ext(owner); strings.EqualFold(e, ".raf") || IsPhotoExt(e) {
+		fi, err := os.Stat(owner)
+		return err == nil && fi.Mode().IsRegular()
+	}
+	return HasShot(owner)
 }
 
 // HasShot reports whether a RAF, JPEG or HEIF exists for base (a path

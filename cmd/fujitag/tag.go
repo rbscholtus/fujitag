@@ -27,7 +27,7 @@ const tagHelp = `Usage: fujitag tag [flags] PHOTO|FOLDER...
 
 Finds the film simulation recipe each photo was taken with, and records it as
 title, description and keywords: in the JPEG/HEIF, and in the sidecar
-DSCF1234.xmp when there is a RAF. RAF files are never changed, and your own
+DSCF1234.RAF.xmp when there is a RAF. RAF files are never changed, and your own
 titles, descriptions and keywords are kept. Folders are searched recursively.
 
 Needs ExifTool, and the recipe list made by "fujitag scrape". Flags go before
@@ -60,7 +60,7 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	fset.StringVar(&f.recipes, "recipes", filepath.Join(data, recipesFile), "recipes `file` made by \"fujitag scrape\"")
 	fset.BoolVar(&f.dryRun, "dry-run", false, "change nothing; show what would be written, as CSV")
 	fset.StringVar(&f.out, "out", "", "save the results as a CSV `file`")
-	fset.StringVar(&f.write, "write", writeBoth, "`where` to write: both, jpeg (only in the JPEG/HEIF) or sidecar (only in DSCF1234.xmp)")
+	fset.StringVar(&f.write, "write", writeBoth, "`where` to write: both, jpeg (only in the JPEG/HEIF) or sidecar (only in sidecars: DSCF1234.RAF.xmp, or DSCF1234.JPG.xmp without a RAF)")
 	fset.StringVar(&f.fields, "field", "title,description,keywords", "`what` to write, separated by commas")
 	fset.BoolVar(&f.noFujitag, "no-fujitag-fields", false, "don't write the fujitag: XMP fields")
 	fset.BoolVar(&f.noCleanup, "no-cleanup", false, "don't remove fujitag's information from fields and places not written to")
@@ -190,9 +190,9 @@ func (f *tagFlags) read(ctx context.Context, cfgPath string, args []string) ([]m
 
 // Write modes.
 const (
-	writeBoth    = "both"    // JPEG/HEIF embedded, plus DSCF1234.xmp when there is a RAF
+	writeBoth    = "both"    // JPEG/HEIF embedded, plus DSCF1234.RAF.xmp when there is a RAF
 	writeJPEG    = "jpeg"    // JPEG/HEIF embedded only
-	writeSidecar = "sidecar" // only DSCF1234.xmp, shared by the RAF and the JPEG/HEIF
+	writeSidecar = "sidecar" // only sidecars: DSCF1234.RAF.xmp, or DSCF1234.JPG.xmp without a RAF
 )
 
 type row struct {
@@ -236,9 +236,10 @@ func shots(objs []map[string]any) []shot {
 }
 
 // plan matches every shot and works out the changes for its files: the
-// JPEG/HEIF and the shared sidecar DSCF1234.xmp. The RAF itself is never
-// written. Sidecars left empty by cleanup are deleted. A pair is matched on the
-// JPEG/HEIF; a RAF on its own on the RAF.
+// JPEG/HEIF and the sidecars named after each file, DSCF1234.RAF.xmp and
+// DSCF1234.JPG.xmp. The RAF itself is never written. Sidecars left empty by
+// cleanup are deleted; the shared DSCF1234.xmp of earlier versions is moved to
+// the new name. A pair is matched on the JPEG/HEIF; a RAF on its own on the RAF.
 func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string, stderr io.Writer) ([]row, []tag.Target, map[match.Kind]int) {
 	byPath := map[string]map[string]any{}
 	for _, o := range objs {
@@ -262,10 +263,17 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 		out := tag.NewOutput(res, sh, version, filepath.Base(strings.TrimSuffix(src, filepath.Ext(src))))
 
 		var ts []tag.Target
-		add := func(p string, k tag.Kind, want *tag.Output) {
-			obj, exists := byPath[p]
+		// add plans sidecar or photo p. With from, p doesn't exist yet: the
+		// sidecar from is read, and renamed to p while it's written. It
+		// reports whether the file read is kept (not deleted).
+		add := func(p string, k tag.Kind, want *tag.Output, from string) bool {
+			read := p
+			if from != "" {
+				read = from
+			}
+			obj, exists := byPath[read]
 			if want == nil && (!opt.Cleanup || !exists) {
-				return
+				return exists
 			}
 			fields := tag.Fields{Fujitag: map[string]string{}}
 			if exists {
@@ -276,12 +284,18 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 				fmt.Fprintf(stderr, "%s: %s\n", p, n)
 			}
 			switch {
-			case len(changes) == 0:
+			case len(changes) == 0 && from == "":
 			case want == nil && k == tag.Sidecar && tag.LeavesEmpty(obj, changes):
-				ts = append(ts, tag.Target{Path: p, Kind: k, Delete: true})
+				ts = append(ts, tag.Target{Path: read, Kind: k, Delete: true})
+				return false
 			default:
-				ts = append(ts, tag.Target{Path: p, Kind: k, Changes: changes})
+				t := tag.Target{Path: read, Kind: k, Changes: changes}
+				if from != "" {
+					t.Rename = filepath.Base(p)
+				}
+				ts = append(ts, t)
 			}
+			return exists
 		}
 		pick := func(write bool) *tag.Output {
 			if write {
@@ -294,17 +308,37 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 			if e := strings.ToLower(filepath.Ext(s.photo)); e != ".jpg" && e != ".jpeg" {
 				kind = tag.HEIF
 			}
-			add(s.photo, kind, pick(mode != writeSidecar))
-			// DSCF1234.JPG.xmp is no longer used: only cleaned (and deleted if empty).
-			for _, ext := range []string{".xmp", ".XMP"} {
-				add(s.photo+ext, tag.Sidecar, nil)
-			}
+			add(s.photo, kind, pick(mode != writeSidecar), "")
 		}
-		// The shared sidecar DSCF1234.xmp: in sidecar mode always, in both
-		// mode when there is a RAF.
-		shared := mode == writeSidecar || (mode == writeBoth && s.raf != "")
-		for _, sc := range sharedSidecars(strings.TrimSuffix(src, filepath.Ext(src)), shared, byPath) {
-			add(sc, tag.Sidecar, pick(shared))
+		// Each file's own sidecar, DSCF1234.RAF.xmp or DSCF1234.JPG.xmp
+		// (docs/decisions.md D3): the RAF's is written in both and sidecar
+		// mode, the JPEG/HEIF's only in sidecar mode without a RAF; the others
+		// are only cleaned. The shared DSCF1234.xmp of earlier versions moves
+		// to the name of the RAF's (or the lone JPEG's) sidecar when that
+		// doesn't exist yet; otherwise it's cleaned.
+		base := strings.TrimSuffix(src, filepath.Ext(src))
+		shared := existingSidecar(base, byPath)
+		main, moved := s.raf, false
+		if main == "" {
+			main = s.photo
+		}
+		for _, f := range []string{s.raf, s.photo} {
+			if f == "" {
+				continue
+			}
+			write := (f == s.raf && mode != writeJPEG) || (s.raf == "" && mode == writeSidecar)
+			sc, from := existingSidecar(f, byPath), ""
+			if sc == "" {
+				sc = f + ".xmp"
+				if shared != "" && f == main {
+					from, moved = shared, true
+				}
+			}
+			add(sc, tag.Sidecar, pick(write), from)
+		}
+		if shared != "" && !moved && add(shared, tag.Sidecar, nil, "") && s.photo != "" && s.raf != "" {
+			fmt.Fprintf(stderr, "%s: not moved, because %s exists: merge or remove it by hand (Apple Photos won't import the pair while it's there)\n",
+				shared, existingSidecar(s.raf, byPath))
 		}
 		targets = append(targets, ts...)
 
@@ -332,6 +366,10 @@ func changesText(ts []tag.Target) string {
 			continue
 		}
 		var tags []string
+		name := filepath.Base(t.Path)
+		if t.Rename != "" {
+			name += " → " + t.Rename
+		}
 		fujitag := 0
 		for _, c := range t.Changes {
 			switch {
@@ -350,7 +388,7 @@ func changesText(ts []tag.Target) string {
 		if fujitag > 0 {
 			tags = append(tags, fmt.Sprintf("fujitag(%d)", fujitag))
 		}
-		parts = append(parts, filepath.Base(t.Path)+": "+strings.Join(tags, " "))
+		parts = append(parts, name+": "+strings.Join(tags, " "))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -381,20 +419,16 @@ func writeCSV(path string, stdout io.Writer, rows []row) (err error) {
 	return nil
 }
 
-// sharedSidecars are the shot's sidecars, DSCF1234.xmp, shared by the RAF and
-// the JPEG/HEIF: the existing ones in either case, or, when create is set,
-// the name to create.
-func sharedSidecars(base string, create bool, known map[string]map[string]any) []string {
-	var out []string
+// existingSidecar is the sidecar of path (a file, or a base name for the
+// shared DSCF1234.xmp of earlier versions) that ExifTool read: path.xmp or
+// path.XMP, or "" if there is none.
+func existingSidecar(path string, known map[string]map[string]any) string {
 	for _, ext := range []string{".xmp", ".XMP"} {
-		if _, ok := known[base+ext]; ok {
-			out = append(out, base+ext)
+		if _, ok := known[path+ext]; ok {
+			return path + ext
 		}
 	}
-	if len(out) == 0 && create {
-		out = append(out, base+".xmp")
-	}
-	return out
+	return ""
 }
 
 // existingSidecars lists the sidecars of a photo that exist on disk.

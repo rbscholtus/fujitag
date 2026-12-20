@@ -20,13 +20,15 @@ The main design choices, why they were made, and what else was considered. The r
 
 **Considered.** Writing into the RAF (ExifTool can): the label would travel with the file, which suits RAF-only shooters, but the costs above outweigh that.
 
-### D3. One shared sidecar per shot: `DSCF1234.xmp` (2026-12-13)
+### D3. Each file its own sidecar: `DSCF1234.RAF.xmp` (2026-12-21)
 
-**Decision.** The sidecar is `DSCF1234.xmp`, shared by the RAF and the JPEG/HEIF of a shot. `DSCF1234.JPG.xmp` is no longer used, only cleaned up.
+**Decision.** A RAF's sidecar is named after the whole file name, `DSCF1234.RAF.xmp`; a JPEG/HEIF's, written only with `-write sidecar` when there is no RAF, is `DSCF1234.JPG.xmp`. FastRawViewer's *XMP files naming scheme* must be `Filename.ext.xmp`. A shared `DSCF1234.xmp` from earlier versions is renamed to the new name while it's written, so the user's ratings and labels come along; if the new name already exists, the old file is only cleaned, and a warning says to merge them by hand.
 
-**Why.** With D1 the label is the same for both files. FastRawViewer and Lightroom use `DSCF1234.xmp` for a RAW+JPEG pair; Apple Photos and Finder ignore sidecars; Lightroom doesn't read sidecars for JPEGs. A per-JPEG sidecar adds a file without being shown anywhere. Camera conversions get a new number, so they never share a sidecar with their RAF.
+**Why.** Since macOS 27.3, Apple Photos refuses a RAW+JPEG pair when a `DSCF1234.xmp` is next to it ("Cannot Import Item … DSCF1234.XMP: Unknown error"), even when only the JPEG and RAF are dragged in, and whatever the sidecar holds: also one written by Apple's own ImageIO with only a title, or one with only a FastRawViewer rating. A JPEG or a RAF alone with that sidecar imports, and so does a pair with `DSCF1234.RAF.xmp` and `DSCF1234.JPG.xmp` next to it (checked 2026-12-21; Photos still doesn't read sidecars). With FastRawViewer set to `Filename.ext.xmp`, a pair shows the recipe from `DSCF1234.RAF.xmp` and its ratings are saved there (checked), so FastRawViewer no longer makes `DSCF1234.xmp` files either. The label still applies to the RAF and the JPEG alike (D1): FastRawViewer shows a pair as its RAF, and a JPEG with the XMP inside it.
 
-**Replaces.** Earlier, `DSCF1234.JPG.xmp` was the only allowed sidecar, to keep the recipe off the RAF (the old D1).
+**Considered.** Keeping `DSCF1234.xmp` and moving sidecars aside before every import into Photos: a manual step, and FastRawViewer's own sidecars would still block Photos. No sidecar for pairs: FastRawViewer would no longer show the recipe for a pair, and its ratings would still block Photos. Leaving old sidecars in place with a warning: they keep blocking Photos, and FastRawViewer no longer finds the ratings in them. **Against:** Lightroom Classic reads only `DSCF1234.xmp`, so it no longer shows the recipe for a RAF (not used here). darktable and digiKam use the `.ext.xmp` naming too.
+
+**Replaces.** One shared sidecar `DSCF1234.xmp` per shot (2026-12-13 to v0.1.0-rc.1), chosen because FastRawViewer and Lightroom use that name for a pair. Before that, `DSCF1234.JPG.xmp` was the only allowed sidecar, to keep the recipe off the RAF (the old D1).
 
 ### D4. Where: `-write both` by default, `jpeg` or `sidecar` as options (2026-12-13)
 
@@ -34,9 +36,9 @@ The main design choices, why they were made, and what else was considered. The r
 
 | `-write` | JPEG/HEIF | RAF |
 |---|---|---|
-| `both` (default) | in the file | `DSCF1234.xmp`, only when there is a RAF |
-| `jpeg` | in the file | nothing; fujitag's parts removed from `DSCF1234.xmp` |
-| `sidecar` | not touched | `DSCF1234.xmp`, also for a JPEG without a RAF |
+| `both` (default) | in the file | `DSCF1234.RAF.xmp`, only when there is a RAF |
+| `jpeg` | in the file | nothing; fujitag's parts removed from `DSCF1234.RAF.xmp` |
+| `sidecar` | not touched | `DSCF1234.RAF.xmp`; for a JPEG without a RAF, `DSCF1234.JPG.xmp` |
 
 **Why.** The JPEG/HEIF must carry it inside, because Apple Photos and Finder read only that, and it travels with copies and exports. The sidecar is only needed for apps that show the RAF (FastRawViewer for pairs, Lightroom), so it's written only when there is a RAF. Switching modes moves the information: see D8.
 
@@ -78,7 +80,7 @@ Any of the three can be left out with `-field`.
 
 ### D8. One place at a time; empty sidecars are deleted (2026-12-13)
 
-**Decision.** fujitag removes its own information from the places and fields it isn't writing to (other mode, fields not chosen, old `.JPG.xmp` sidecars, the old script's title), so a photo never carries two versions that disagree. A sidecar with nothing else left in it (only ExifTool's toolkit note and dates) is deleted; one with a rating, label or keyword of the user's stays. Only `.xmp` files are ever deleted. `-no-cleanup` turns this off.
+**Decision.** fujitag removes its own information from the places and fields it isn't writing to (other mode, fields not chosen, sidecars it doesn't write to, the old script's title), so a photo never carries two versions that disagree. A sidecar with nothing else left in it (only ExifTool's toolkit note, dates and FastRawViewer's `SidecarForExtension`) is deleted; one with a rating, label or keyword of the user's stays. Only `.xmp` files are ever deleted or renamed (D3). `-no-cleanup` turns this off.
 
 **Replaces.** Sidecars were never deleted (2026-12-12), which left empty files behind after switching modes.
 

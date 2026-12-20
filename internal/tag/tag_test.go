@@ -251,8 +251,17 @@ func TestSafe(t *testing.T) {
 		{Target{Path: in("DSCF0001.RAF"), Changes: clean}, false},
 		{Target{Path: in("DSCF0001.RAF"), Delete: true}, false},
 		{Target{Path: in("DSCF0001.JPG"), Delete: true}, false},
-		{Target{Path: in("DSCF0001.xmp"), Changes: recipe}, true},  // the RAF exists
-		{Target{Path: in("DSCF0002.xmp"), Changes: recipe}, false}, // no photo
+		{Target{Path: in("DSCF0001.xmp"), Changes: recipe}, true},      // the RAF exists
+		{Target{Path: in("DSCF0001.RAF.xmp"), Changes: recipe}, true},  // its RAF exists
+		{Target{Path: in("DSCF0001.JPG.xmp"), Changes: recipe}, false}, // no JPG
+		{Target{Path: in("DSCF0002.xmp"), Changes: recipe}, false},     // no photo
+		{Target{Path: in("DSCF0002.xmp"), Changes: recipe, Rename: "DSCF0001.RAF.xmp"}, true},
+		{Target{Path: in("DSCF0002.xmp"), Changes: clean, Rename: "DSCF0002.RAF.xmp"}, true},
+		{Target{Path: in("DSCF0002.xmp"), Changes: recipe, Rename: "DSCF0002.RAF.xmp"}, false}, // no RAF
+		{Target{Path: in("DSCF0001.xmp"), Rename: "DSCF0001.RAF"}, false},
+		{Target{Path: in("DSCF0001.xmp"), Rename: "../DSCF0001.RAF.xmp"}, false},
+		{Target{Path: in("DSCF0001.JPG"), Rename: "DSCF0001.xmp"}, false},
+		{Target{Path: in("DSCF0001.xmp"), Delete: true, Rename: "DSCF0001.RAF.xmp"}, false},
 		{Target{Path: in("DSCF0002.xmp"), Changes: []Change{{Tag: "XMP-fujitag:Recipe", Values: []string{"X"}}}}, false},
 		{Target{Path: in("DSCF0002.xmp"), Changes: clean}, true},
 		{Target{Path: in("DSCF0002.xmp"), Delete: true}, true},
@@ -260,7 +269,7 @@ func TestSafe(t *testing.T) {
 	}
 	for _, tt := range tests {
 		if err := Safe(tt.t); (err == nil) != tt.ok {
-			t.Errorf("Safe(%s, delete %v) = %v, want ok %v", filepath.Base(tt.t.Path), tt.t.Delete, err, tt.ok)
+			t.Errorf("Safe(%s, delete %v, rename %q) = %v, want ok %v", filepath.Base(tt.t.Path), tt.t.Delete, tt.t.Rename, err, tt.ok)
 		}
 	}
 }
@@ -279,6 +288,10 @@ func TestLeavesEmpty(t *testing.T) {
 		t.Error("a rating is left: want not empty")
 	}
 	delete(obj, "XMP-xmp:Rating")
+	obj["XMP-photoshop:SidecarForExtension"] = "RAF" // FastRawViewer's
+	if !LeavesEmpty(obj, removeTitle) {
+		t.Error("only FastRawViewer's SidecarForExtension is left: want empty")
+	}
 	obj["XMP-dc:Subject"] = []any{"harbour"}
 	keepKeyword := []Change{{Tag: "XMP-dc:Title"}, {Tag: "XMP-fujitag:all"}, {Tag: "XMP-dc:Subject", Values: []string{"harbour"}, List: true}}
 	if LeavesEmpty(obj, keepKeyword) {
@@ -297,5 +310,9 @@ func TestArgsEscape(t *testing.T) {
 		`-XMP-dc:Description=a\\b\nRecipe: X|-XMP-dc:Subject=|-XMP-dc:Subject=k1|-XMP-dc:Subject=k2|-XMP-fujitag:all=|a.jpg|-execute`
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	tg = Target{Path: "DSCF0001.xmp", Kind: Sidecar, Rename: "DSCF0001.RAF.xmp"}
+	if got, want := strings.Join(tg.Args(true), "|"), `-ec|-P|-charset|filename=utf8|-FileName=DSCF0001.RAF.xmp|DSCF0001.xmp|-execute`; got != want {
+		t.Errorf("rename: got %s, want %s", got, want)
 	}
 }

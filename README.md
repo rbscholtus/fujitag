@@ -8,7 +8,7 @@ Fujifilm cameras record every recipe setting (film simulation, grain, Color Chro
 - **Description**: the recipe again (Apple Photos on the iPhone doesn't show titles), for a partial ("Like …") match what differs, and the settings: `Recipe: Kodak Gold 200 (Classic Chrome)` and on the next line `Settings: DR400 · H -1.5 S +0.5 · Color +3 · …`
 - **Keywords**: `Recipe: Kodak Gold 200`, `Film Sim: Classic Chrome`
 
-By default it writes into the JPEG and HEIF (`.HIF`) files, where Apple Photos, Finder and Lightroom read it, and into the RAF's sidecar (`DSCF1234.xmp`), which FastRawViewer shows for a RAW+JPEG pair. RAF files themselves are never modified. Your own titles, descriptions and keywords are kept. The exact match data and the full settings also go into fields of fujitag's own, which you can switch off.
+By default it writes into the JPEG and HEIF (`.HIF`) files, where Apple Photos, Finder and Lightroom read it, and into the RAF's sidecar (`DSCF1234.RAF.xmp`), which FastRawViewer shows for a RAW+JPEG pair (set its *XMP files naming scheme* to `Filename.ext.xmp`). A `DSCF1234.xmp` from earlier versions is renamed to that, because Apple Photos on macOS 27.3 won't import a pair with it next to it. RAF files themselves are never modified. Your own titles, descriptions and keywords are kept. The exact match data and the full settings also go into fields of fujitag's own, which you can switch off.
 
 **Documentation**
 

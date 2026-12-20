@@ -90,13 +90,13 @@ fujitag parse -lines FILE.html    # the text lines the parser sees
 
 ## fujitag tag
 
-Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in the shared sidecar `DSCF1234.xmp`. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, also after updating fujitag, so re-running is quick and safe. `fujitag match` is the same command.
+Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in its sidecar `DSCF1234.RAF.xmp` (in FastRawViewer, set *Preferences → XMP → XMP files naming scheme* to `Filename.ext.xmp`). A `DSCF1234.xmp` from earlier versions is renamed to that, keeping your ratings and labels, because Apple Photos on macOS 27.3 won't import a RAW+JPEG pair with it next to it; if `DSCF1234.RAF.xmp` already exists, you get a warning to merge them by hand. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, also after updating fujitag, so re-running is quick and safe. `fujitag match` is the same command.
 
 Try it with `-dry-run` first: it changes nothing and writes a CSV of what it found and what it would change.
 
 ```sh
 fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12
-fujitag tag ~/Pictures/2026-12-12                          # in the JPGs, and DSCF1234.xmp for each RAF
+fujitag tag ~/Pictures/2026-12-12                          # in the JPGs, and DSCF1234.RAF.xmp for each RAF
 fujitag tag -write jpeg ~/Pictures/2026-12-12              # only in the JPGs
 fujitag tag -write sidecar ~/Pictures/2026-12-12           # only in sidecars
 fujitag tag -field title,keywords ~/Pictures/2026-12-12    # no description
@@ -107,7 +107,7 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 |---|---|---|
 | `-dry-run` | | change nothing; write the CSV (to standard output unless `-out` is given) |
 | `-out` | | CSV file (`-` for standard output); also works without `-dry-run` |
-| `-write` | `both` | `both`: in the JPEG/HEIF, and in `DSCF1234.xmp` when there is a RAF; `jpeg`: only in the JPEG/HEIF; `sidecar`: only in the shared sidecar `DSCF1234.xmp` |
+| `-write` | `both` | `both`: in the JPEG/HEIF, and in `DSCF1234.RAF.xmp` when there is a RAF; `jpeg`: only in the JPEG/HEIF; `sidecar`: only in sidecars, `DSCF1234.RAF.xmp`, or `DSCF1234.JPG.xmp` for a JPEG/HEIF without a RAF |
 | `-field` | `title,description,keywords` | comma-separated, any of `title`, `description`, `keywords` |
 | `-no-fujitag-fields` | off | don't write the `fujitag:` XMP fields |
 | `-no-cleanup` | off | don't remove fujitag's information from other fields and places |
@@ -119,7 +119,7 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 | `-threshold` | `2` | highest score that still counts as a partial match |
 | `-gap` | `1` | how far the next best recipe must be behind for a partial match |
 
-The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's lines in the description, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed). A summary goes to standard error.
+The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's lines in the description, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed; `DSCF0001.xmp → DSCF0001.RAF.xmp:` means the sidecar is renamed). A summary goes to standard error.
 
 ## fujitag version
 

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and records it as title, description and keywords in JPEG/HEIF files and in the shot's shared sidecar `DSCF1234.xmp`. Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md), [docs/recipes.md](docs/recipes.md) and [docs/decisions.md](docs/decisions.md). Don't repeat their content here.
+fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and records it as title, description and keywords in JPEG/HEIF files and in the RAF's sidecar `DSCF1234.RAF.xmp`. Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md), [docs/recipes.md](docs/recipes.md) and [docs/decisions.md](docs/decisions.md). Don't repeat their content here.
 
 ## Keep the docs current
 
@@ -24,5 +24,5 @@ The project is pre-release: the docs describe what the code does **now**, plus t
 ## Code and commits
 
 - `gofmt`, `go vet ./...`, `go test ./...` and `golangci-lint run ./...` must pass before a commit.
-- Never write to or delete a RAF file; a RAF gets the recipe only in the shared sidecar `DSCF1234.xmp`, created only when the shot's files exist (`tag.Safe` enforces this). Only `.xmp` files are ever deleted. Never overwrite a user's own description text, title or keywords: fujitag only replaces its own lines, title and prefixed keywords (see docs/decisions.md D1–D8).
+- Never write to or delete a RAF file; a RAF gets the recipe only in its sidecar `DSCF1234.RAF.xmp`, created only when the file it's named after exists (`tag.Safe` enforces this). Only `.xmp` files are ever deleted or renamed. Never create a `DSCF1234.xmp` next to a RAW+JPEG pair: Apple Photos won't import the pair (D3). Never overwrite a user's own description text, title or keywords: fujitag only replaces its own lines, title and prefixed keywords (see docs/decisions.md D1–D8).
 - Work on a branch, merge into `main` with `--ff-only` when asked. Don't push unless asked.
