@@ -163,3 +163,13 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 **Why.** `tag` has 13 flags and `scrape` 10, and most are rarely needed. Which flags can go altogether (probably `-threshold` and `-gap`) is decided after the test phase.
 
 **Considered.** `-hh` (short, but unusual); one list in two groups (still long); a settings file in `~/.fujitag` (more to build, and a forgotten setting can surprise).
+
+### D20. `fujitag recipes` exports recipes.json as CSV, one row per variant (2026-12-23)
+
+**Decision.** `fujitag recipes` writes the recipes in `recipes.json` as CSV, one row per variant and one column per setting, to standard output or `-out FILE`. Numbers are written without a sign, missing settings are empty, alternatives are joined with ` or `.
+
+**Why.** To compare recipes in a spreadsheet. Reading `recipes.json` gives the same list `tag` matches against, with name corrections, the skip list and merging applied, and needs no requests (`scrape -offline` refreshes it from the cache). One row per variant hides nothing: the X-Trans IV and V versions of a recipe often differ.
+
+**Considered.** Parsing the cached pages directly (a raw list, without corrections or merging); one row per recipe with only its newest variant (loses the older versions); an aligned terminal table as well (about 24 columns wide, unreadable in a terminal); filter flags (the spreadsheet filters).
+
+**Replaces.** Nothing; the scrape report's table shows only name, film simulation, sensors and article links.

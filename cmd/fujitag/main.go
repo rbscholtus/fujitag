@@ -30,6 +30,7 @@ const usage = `fujitag: recognise Fujifilm film simulation recipes in your photo
 Usage:
   fujitag scrape [flags]        build recipes.json from Fuji X Weekly
   fujitag parse FILE.html...    show the recipes found in saved article pages
+  fujitag recipes [flags]       all recipes as CSV, one row per variant
   fujitag tag [flags] PHOTO|DIR...
                                 record the recipe of each JPEG/HEIF in its metadata
   fujitag tag -dry-run PHOTO|DIR...
@@ -90,6 +91,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return cmdScrape(ctx, args[1:], stdout, stderr)
 	case "parse":
 		return cmdParse(args[1:], stdout)
+	case "recipes":
+		return cmdRecipes(args[1:], stdout)
 	case "tag", "match":
 		return cmdTag(ctx, args[1:], stdout, stderr)
 	case "version", "-v", "--version":

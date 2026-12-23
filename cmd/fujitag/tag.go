@@ -114,7 +114,7 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	rows, targets, counts := plan(m, objs, opt, f.write, stderr)
 
 	if f.out != "" {
-		if err := writeCSV(f.out, stdout, rows); err != nil {
+		if err := writeCSV(f.out, stdout, csvHeader, csvRecords(rows)); err != nil {
 			return err
 		}
 	}
@@ -393,12 +393,24 @@ func changesText(ts []tag.Target) string {
 	return strings.Join(parts, "; ")
 }
 
-func writeCSV(path string, stdout io.Writer, rows []row) (err error) {
+// csvHeader is the header of the tag CSV; csvRecords gives its rows.
+var csvHeader = []string{"file", "camera", "film_simulation", "result", "recipe", "variant", "score", "title", "description", "note", "settings", "changes"}
+
+func csvRecords(rows []row) [][]string {
+	out := make([][]string, len(rows))
+	for i, r := range rows {
+		out[i] = []string{r.file, r.camera, r.sim, r.result, r.recipe, r.variant, r.score, r.title, r.description, r.note, r.settings, r.changes}
+	}
+	return out
+}
+
+// writeCSV writes a CSV file, or to stdout when path is "-".
+func writeCSV(path string, stdout io.Writer, header []string, records [][]string) (err error) {
 	w := stdout
 	if path != "-" {
 		f, err := os.Create(path)
 		if err != nil {
-			return fmt.Errorf("tag: %w", err)
+			return fmt.Errorf("csv: %w", err)
 		}
 		defer func() {
 			if cerr := f.Close(); err == nil {
@@ -408,11 +420,8 @@ func writeCSV(path string, stdout io.Writer, rows []row) (err error) {
 		w = f
 	}
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"file", "camera", "film_simulation", "result", "recipe", "variant", "score", "title", "description", "note", "settings", "changes"})
-	for _, r := range rows {
-		_ = cw.Write([]string{r.file, r.camera, r.sim, r.result, r.recipe, r.variant, r.score, r.title, r.description, r.note, r.settings, r.changes})
-	}
-	cw.Flush()
+	_ = cw.Write(header)
+	_ = cw.WriteAll(records) // flushes; the error is in cw.Error
 	if err := cw.Error(); err != nil {
 		return fmt.Errorf("write csv: %w", err)
 	}

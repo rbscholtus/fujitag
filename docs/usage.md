@@ -88,6 +88,24 @@ fujitag parse ~/.fujitag/cache/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans-v
 fujitag parse -lines FILE.html    # the text lines the parser sees
 ```
 
+## fujitag recipes
+
+Writes all recipes in `recipes.json` as CSV, to compare them in a spreadsheet: one row per variant (a recipe with an X-Trans V and an X-Trans IV version gets two rows), one column per setting. It makes no requests; if `recipes.json` is out of date, `fujitag scrape -offline` rebuilds it from the saved pages.
+
+```sh
+fujitag recipes -out recipes.csv
+fujitag recipes > recipes.csv
+```
+
+| Flag | Default | |
+|---|---|---|
+| `-out FILE` | `-` | CSV file (`-` for standard output) |
+| `-recipes FILE` | `~/.fujitag/recipes.json` | made by `fujitag scrape` |
+
+Columns: `Recipe`, `Sensors`, `Film Simulation`, `Dynamic Range`, `D-Range Priority`, `Grain Roughness`, `Grain Size`, `Color Chrome Effect`, `Color Chrome FX Blue`, `White Balance`, `Kelvin`, `WB Red`, `WB Blue`, `Highlight`, `Shadow`, `Color`, `Sharpness`, `High ISO NR`, `Clarity`, `Mono Warm/Cool`, `Mono Magenta/Green`, `ISO`, `Exposure Compensation`, `URL`. Numbers have no `+` sign (`3`, `-1.5`), so spreadsheets sort them as numbers; dynamic range is `100`, `200`, `400` or `Auto`. A setting the recipe doesn't give is empty, and alternatives are joined with ` or ` (`Off or Weak`). Rows are in the order of `recipes.json`: by name, newest sensor first.
+
+Like `recipes.json`, the CSV is for your own use: don't publish it.
+
 ## fujitag tag
 
 Finds the recipe each photo was taken with and records it as title, description and keywords (see [requirements.md](requirements.md) for what goes where). Folders are searched recursively; hidden folders and macOS `._` files are skipped. A RAW+JPEG pair is matched once, on the JPEG; a RAF on its own on the RAF. RAF files are read but never written: a RAF gets the recipe in its sidecar `DSCF1234.RAF.xmp` (in FastRawViewer, set *Preferences → XMP → XMP files naming scheme* to `Filename.ext.xmp`). A `DSCF1234.xmp` from earlier versions is renamed to that, keeping your ratings and labels, because Apple Photos on macOS 27.3 won't import a RAW+JPEG pair with it next to it; if `DSCF1234.RAF.xmp` already exists, you get a warning to merge them by hand. A sidecar that is left empty after fujitag removes its parts is deleted (the CSV says `delete (empty)`). ExifTool runs once to read and once to write. Files that already have the right values are left alone, also after updating fujitag, so re-running is quick and safe. `fujitag match` is the same command.

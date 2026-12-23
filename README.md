@@ -39,6 +39,7 @@ Install fujitag with the command at the top of the [release page](https://github
 brew install exiftool
 fujitag scrape -limit 3                   # try a few articles
 fujitag scrape                            # build the recipe list in ~/.fujitag
+fujitag recipes -out recipes.csv          # compare all recipes in a spreadsheet
 fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would write; changes nothing
 fujitag tag ~/Pictures/2026-12-12                                 # write it
 ```
