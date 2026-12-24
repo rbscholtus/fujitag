@@ -71,6 +71,18 @@ func TestParseVariants(t *testing.T) {
 		{"Film Simulation: Acros (including +Ye, +R, or +G)", func(r *Settings) bool {
 			return eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G")
 		}},
+		// Kodak Tri-X 400 (2020): "no faux filter, +Y, +R, or +G".
+		{"Film Simulation: Acros ( +Y, +R, +G )", func(r *Settings) bool {
+			return eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G")
+		}},
+		{"Film Simulation: Acros (Acros+Y, Acros+R, Acros+G)", func(r *Settings) bool {
+			return eq(r.FilmSimulation, "Acros", "Acros+Ye", "Acros+R", "Acros+G")
+		}},
+		{"Film Simulation: Monochrome (+Ye, +R, +G)", func(r *Settings) bool {
+			return eq(r.FilmSimulation, "Monochrome", "Monochrome+Ye", "Monochrome+R", "Monochrome+G")
+		}},
+		{"Film Simulation: Acros (+G)", func(r *Settings) bool { return eq(r.FilmSimulation, "Acros+G") }},
+		{"Film Simulation: Acros (STD)", func(r *Settings) bool { return eq(r.FilmSimulation, "Acros") }},
 		{"Monochromatic Color (Toning): WC 0 & MG 0 (Off)", func(r *Settings) bool {
 			return r.MonoWarmCool[0] == 0 && r.MonoMagentaGreen[0] == 0
 		}},

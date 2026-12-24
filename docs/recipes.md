@@ -28,7 +28,7 @@ It also understands:
 - Other labels for the same setting: `Film Sim`, `Colour`, `Saturation`, `Highlights`, `Sharpening` (and the typo `Sharpeness`), `Noise Reduction`, `Tone Curve: -1H & +1S`, `D-Range Priority`, `Dynamic Range: DR-P Strong`, `Monochromatic Color: WC +2 & MG -1`. Text in brackets in a label is ignored: `Monochromatic Color (Toning)`. Older articles: `Tone: +6 (warm)` and `B&W Toning: 0` are Monochromatic Color (warm/cool); `Highlight & Shadow: +3` sets both.
 - `N/A` as a value means "not specified" (`Dynamic Range: N/A`).
 - Unknown `Label: value` lines inside a recipe are recorded as unparsed (and shown in the report) instead of ending the recipe. Notes and settings that don't change the look (`Note:`, `Update:`, `Image Quality:`, `Aspect Ratio:`) are skipped silently.
-- Film simulation forms: `Provia/STD`, `Acros + R`, `Monochrome (Yellow Filter)` (= Monochrome+Ye), and `Acros (including +Ye, +R, or +G)` (Acros with any filter, as alternatives).
+- Film simulation forms: `Provia/STD`, `Acros + R`, `Monochrome (Yellow Filter)` (= Monochrome+Ye: one filter in brackets is that filter only), and a list of filters, `Acros (+Y, +R, +G)` or `Acros (including +Ye, +R, or +G)`: Acros without a filter or with any of them, as alternatives. Fuji X Weekly confirmed the list means "choose the one you want: no faux filter, +Y, +R, or +G" (Kodak Tri-X 400, 2020).
 - Typographic minus signs and dashes (`−1`, `–1`).
 - Alternatives: `Color Chrome FX Blue: Weak (or Off)` and `Shadow: +2 (or +1.5)` accept either value.
 - Older multi-recipe pages, where each recipe has a heading and a bare film simulation line (`PRO Neg. Hi`) instead of `Film Simulation: ...`.

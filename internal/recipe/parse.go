@@ -312,8 +312,10 @@ func apply(r *Settings, k key, val, line string) {
 // FilmSimulationsIn returns the canonical film simulations named in s, e.g.
 // "Classic Chrome", or "Acros+R" for "Acros + Red Filter". Alternatives give
 // more than one: "Classic Chrome or Classic Negative", "Provia/STD" (the
-// second part isn't a film simulation and is ignored), and "Acros (including
-// +Ye, +R, or +G)" (Acros with any filter).
+// second part isn't a film simulation and is ignored), and "Acros (+Y, +R,
+// +G)" or "Acros (including +Ye, +R, or +G)": Acros without a filter or with
+// any of them. One filter in brackets, "Monochrome (Yellow Filter)", is that
+// filter only.
 func FilmSimulationsIn(s string) []string {
 	var out []string
 	add := func(sim string) {
@@ -330,13 +332,21 @@ func FilmSimulationsIn(s string) []string {
 				continue
 			}
 			// B&W filters in brackets: "(Yellow Filter)" names the
-			// filter; "(including +Ye, +R, or +G)" adds alternatives.
-			filters := filterRE.FindAllStringSubmatch(paren, -1)
-			if len(filters) == 0 || strings.Contains(paren, "including") || strings.Contains(paren, "include") {
+			// filter. A list of them, "(+Y, +R, +G)", means "choose the
+			// one you want: no faux filter, +Y, +R, or +G" (Fuji X
+			// Weekly's answer on Kodak Tri-X 400), as does "(including
+			// +Ye, +R, or +G)": Acros alone is a match too.
+			var filtered []string
+			for _, f := range filterRE.FindAllStringSubmatch(paren, -1) {
+				if fs := canonicalSim(sim + " " + f[1] + f[2]); !slices.Contains(filtered, fs) {
+					filtered = append(filtered, fs)
+				}
+			}
+			if len(filtered) != 1 || strings.Contains(paren, "including") || strings.Contains(paren, "include") {
 				add(sim)
 			}
-			for _, f := range filters {
-				add(canonicalSim(sim + " " + f[1] + f[2]))
+			for _, fs := range filtered {
+				add(fs)
 			}
 		}
 	}
