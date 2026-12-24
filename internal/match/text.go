@@ -150,54 +150,86 @@ func ShortSettingsText(s *recipe.Settings) string {
 //
 //	Film Simulation: Classic Chrome; Dynamic Range: DR400; Highlight: -1.5; ...
 func SettingsText(s *recipe.Settings) string {
-	var parts []string
-	add := func(label, value string) { parts = append(parts, label+": "+value) }
-	add("Film Simulation", first(s.FilmSimulation))
+	return strings.Join(SettingsLines(s, false), "; ")
+}
+
+// SettingsLines are settings as "Label: value" lines in the order Fuji X
+// Weekly articles list them, with the first value of each setting. With
+// alternatives, a setting's other values follow in brackets, the way
+// articles write them: "Color Chrome FX Blue: Weak (or Off)". Both
+// recipe.ParseLines and pratik's Film Recipes app read either form.
+func SettingsLines(s *recipe.Settings, alternatives bool) []string {
+	var lines []string
+	add := func(label string, values []string) {
+		if len(values) == 0 {
+			return
+		}
+		v := values[0]
+		if alternatives && len(values) > 1 {
+			v += " (or " + strings.Join(values[1:], ", ") + ")"
+		}
+		lines = append(lines, label+": "+v)
+	}
+	each := func(vs []string, f func(string) string) []string {
+		out := make([]string, len(vs))
+		for i, v := range vs {
+			out[i] = f(v)
+		}
+		return out
+	}
+	floats := func(vs []float64) []string {
+		out := make([]string, len(vs))
+		for i, v := range vs {
+			out[i] = signedF(v)
+		}
+		return out
+	}
+	ints := func(vs []int) []string {
+		out := make([]string, len(vs))
+		for i, v := range vs {
+			out[i] = signed(v)
+		}
+		return out
+	}
+	lines = append(lines, "Film Simulation: "+first(s.FilmSimulation))
+	if alternatives && len(s.FilmSimulation) > 1 {
+		lines[0] += " (or " + strings.Join(s.FilmSimulation[1:], ", ") + ")"
+	}
 	if len(s.DRangePriority) > 0 && s.DRangePriority[0] != "Off" {
-		add("D-Range Priority", s.DRangePriority[0])
-	} else if len(s.DynamicRange) > 0 {
-		add("Dynamic Range", drText(s.DynamicRange[0]))
+		add("D-Range Priority", s.DRangePriority)
+	} else {
+		add("Dynamic Range", each(s.DynamicRange, drText))
 	}
 	if len(s.GrainRoughness) > 0 {
 		g := s.GrainRoughness[0]
 		if len(s.GrainSize) > 0 {
 			g += ", " + s.GrainSize[0]
 		}
-		add("Grain Effect", g)
+		add("Grain Effect", []string{g})
 	}
-	if len(s.ColorChromeEffect) > 0 {
-		add("Color Chrome Effect", s.ColorChromeEffect[0])
-	}
-	if len(s.ColorChromeFXBlue) > 0 {
-		add("Color Chrome FX Blue", s.ColorChromeFXBlue[0])
-	}
+	add("Color Chrome Effect", s.ColorChromeEffect)
+	add("Color Chrome FX Blue", s.ColorChromeFXBlue)
 	if len(s.WhiteBalance) > 0 {
-		add("White Balance", wbArticle(s))
+		add("White Balance", []string{wbArticle(s)})
 	}
-	floats := []struct {
-		label string
-		v     []float64
-	}{{"Highlight", s.Highlight}, {"Shadow", s.Shadow}}
-	for _, f := range floats {
-		if len(f.v) > 0 {
-			add(f.label, signedF(f.v[0]))
-		}
+	add("Highlight", floats(s.Highlight))
+	add("Shadow", floats(s.Shadow))
+	add("Color", ints(s.Color))
+	add("Sharpness", ints(s.Sharpness))
+	add("High ISO NR", ints(s.NoiseReduction))
+	add("Clarity", ints(s.Clarity))
+	// Older cameras and recipes give only warm/cool.
+	var mono []string
+	if len(s.MonoWarmCool) > 0 {
+		mono = append(mono, "WC "+signed(s.MonoWarmCool[0]))
 	}
-	ints := []struct {
-		label string
-		v     []int
-	}{
-		{"Color", s.Color}, {"Sharpness", s.Sharpness}, {"High ISO NR", s.NoiseReduction}, {"Clarity", s.Clarity},
+	if len(s.MonoMagentaGreen) > 0 {
+		mono = append(mono, "MG "+signed(s.MonoMagentaGreen[0]))
 	}
-	for _, i := range ints {
-		if len(i.v) > 0 {
-			add(i.label, signed(i.v[0]))
-		}
+	if len(mono) > 0 {
+		add("Monochromatic Color", []string{strings.Join(mono, " & ")})
 	}
-	if len(s.MonoWarmCool) > 0 && len(s.MonoMagentaGreen) > 0 {
-		add("Monochromatic Color", fmt.Sprintf("WC %s & MG %s", signed(s.MonoWarmCool[0]), signed(s.MonoMagentaGreen[0])))
-	}
-	return strings.Join(parts, "; ")
+	return lines
 }
 
 // wbArticle is a white balance as articles write it: "Daylight, +4 Red & -5

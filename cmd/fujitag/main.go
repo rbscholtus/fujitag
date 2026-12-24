@@ -30,7 +30,7 @@ const usage = `fujitag: recognise Fujifilm film simulation recipes in your photo
 Usage:
   fujitag scrape [flags]        build recipes.json from Fuji X Weekly
   fujitag parse FILE.html...    show the recipes found in saved article pages
-  fujitag recipes [flags]       all recipes as CSV, one row per variant
+  fujitag recipes [flags]       all recipes as CSV or text, or for pratik's Film Recipes app
   fujitag tag [flags] PHOTO|DIR...
                                 record the recipe of each JPEG/HEIF in its metadata
   fujitag tag -dry-run PHOTO|DIR...

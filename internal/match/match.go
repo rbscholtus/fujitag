@@ -141,35 +141,13 @@ func (m *Matcher) best(r *recipe.Recipe, sh *photo.Shot, anySim bool) (Candidate
 	return best, found
 }
 
-// adaptedSims are the film simulations whose blue renders deeper on X-Trans V,
-// so Fuji X Weekly advises one step less Color Chrome FX Blue when using an
-// X-Trans IV recipe on an X-Trans V camera.
-var adaptedSims = []string{"Classic Chrome", "Classic Negative", "Eterna", "Eterna Bleach Bypass"}
-
-// adaptForXTransV returns the X-Trans V version of an X-Trans IV variant
-// (FX Blue one step lower), or nil when the rule doesn't apply: the photo
-// isn't from an X-Trans V camera, the recipe already has an X-Trans V
-// variant, or the variant doesn't use one of the four film simulations or
-// an FX Blue that can be lowered.
+// adaptForXTransV is r.AdaptForXTransV for a photo from an X-Trans V
+// camera, and nil for any other photo.
 func adaptForXTransV(r *recipe.Recipe, v *recipe.Variant, sh *photo.Shot) *recipe.Variant {
-	if !slices.Contains(sh.Sensors, "X-Trans V") || !slices.Contains(v.Sensors, "X-Trans IV") ||
-		slices.Contains(r.SensorList(), "X-Trans V") ||
-		!slices.ContainsFunc(v.FilmSimulation, func(s string) bool { return slices.Contains(adaptedSims, s) }) {
+	if !slices.Contains(sh.Sensors, "X-Trans V") {
 		return nil
 	}
-	lower := map[string]string{"Strong": "Weak", "Weak": "Off"}
-	var blue []string
-	for _, b := range v.ColorChromeFXBlue {
-		if l, ok := lower[b]; ok && !slices.Contains(blue, l) {
-			blue = append(blue, l)
-		}
-	}
-	if len(blue) == 0 {
-		return nil
-	}
-	av := *v
-	av.ColorChromeFXBlue = blue
-	return &av
+	return r.AdaptForXTransV(v)
 }
 
 func better(a, b Candidate) bool {

@@ -173,3 +173,14 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 **Considered.** Parsing the cached pages directly (a raw list, without corrections or merging); one row per recipe with only its newest variant (loses the older versions); an aligned terminal table as well (about 24 columns wide, unreadable in a terminal); filter flags (the spreadsheet filters).
 
 **Replaces.** Nothing; the scrape report's table shows only name, film simulation, sensors and article links.
+
+### D21. Export to pratik's Film Recipes app as a console snippet; text export (2026-12-25)
+
+**Decision.** `fujitag recipes -format pratik` writes a JavaScript snippet that the user pastes once into the browser console on pratik's [Film Recipes](https://pratik2358.github.io/fuji-recipes/) page. It adds the recipes to the app's "My recipes" (the `fr.mine` key in `localStorage`, a JSON array of the app's recipe objects), replaces those with an id starting with `fujitag-` and keeps the user's own, then reloads the page. By default only X-Trans V and IV variants are exported (`-sensor`). Each setting gets its first value; alternatives and D-Range Priority go in the description. X-Trans IV variants get the X-Trans V adaptation (FX Blue one step lower, as in matching; the rule now lives in `recipe.AdaptForXTransV`), because the app writes to X-Trans V cameras; the description says so. `-format text` writes every variant as a `Label: value` block, as published, with alternatives as `first (or b, c)`; one block is what the app's **Paste recipe** reads.
+
+**Why.** The app's Paste recipe box reads one recipe per paste and needs a Save each time, and its share links carry one recipe each: not workable for 277 variants. My recipes are read from `localStorage` when the page loads, so writing there is the only way to add many at once without changing the app. Stable ids make a re-import replace rather than duplicate. The `-sensor` filter (D20 left filtering to the spreadsheet) is needed because the app has no sensor field and older X-Trans III recipes would only clutter it. The export was checked against the app's own `parseRecipeText` and `normalizeRecipe`: every text block reads to the same values as the snippet's JSON, and no value is clamped.
+
+**Considered.** Pasting JSON into DevTools' Application tab (replaces the user's own recipes too, and is fiddlier); a bookmarklet (too long for a bookmark); asking pratik for a bulk import or an import file (nicer, possible later; the snippet works now); writing the X-Trans IV values unadapted (they'd look too blue on X-Trans V, the cameras the app mostly serves); adapting the text export too (it's also a record of the published recipe).
+
+**Replaces.** Nothing; adds to D20.
+

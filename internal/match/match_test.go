@@ -142,6 +142,45 @@ func TestSettingsTextRoundTrip(t *testing.T) {
 	}
 }
 
+// SettingsLines with alternatives (the text export) writes every value, the
+// way articles do, and recipe.ParseLines reads all of them back.
+func TestSettingsLinesAlternatives(t *testing.T) {
+	s := recipe.Settings{
+		FilmSimulation:    []string{"Acros", "Acros+Ye", "Acros+R", "Acros+G"},
+		DynamicRange:      []string{"400", "200"},
+		GrainRoughness:    []string{"Strong"},
+		GrainSize:         []string{"Large"},
+		ColorChromeFXBlue: []string{"Weak", "Off"},
+		WhiteBalance:      []string{"Daylight"},
+		WBShiftRed:        []int{9},
+		WBShiftBlue:       []int{-9},
+		Shadow:            []float64{3, 2.5},
+		MonoWarmCool:      []int{1}, // no magenta/green, as in older recipes
+	}
+	lines := SettingsLines(&s, true)
+	for _, want := range []string{
+		"Film Simulation: Acros (or Acros+Ye, Acros+R, Acros+G)", "Dynamic Range: DR400 (or DR200)",
+		"Color Chrome FX Blue: Weak (or Off)", "Shadow: +3 (or +2.5)", "Monochromatic Color: WC +1",
+	} {
+		if !slices.Contains(lines, want) {
+			t.Errorf("no line %q in %q", want, lines)
+		}
+	}
+	blocks := recipe.ParseLines(lines)
+	if len(blocks) != 1 {
+		t.Fatalf("%d blocks from %q", len(blocks), lines)
+	}
+	back := blocks[0].Settings
+	if !slices.Equal(back.FilmSimulation, s.FilmSimulation) || !slices.Equal(back.DynamicRange, s.DynamicRange) ||
+		!slices.Equal(back.ColorChromeFXBlue, s.ColorChromeFXBlue) || !slices.Equal(back.Shadow, s.Shadow) ||
+		!slices.Equal(back.MonoWarmCool, s.MonoWarmCool) || len(back.Unparsed) > 0 {
+		t.Errorf("read back as %+v", back)
+	}
+	if got, want := SettingsText(&s), strings.Join(SettingsLines(&s, false), "; "); got != want || strings.Contains(got, "(or") {
+		t.Errorf("SettingsText %q: want first values only", got)
+	}
+}
+
 func TestXTransVAdaptation(t *testing.T) {
 	nps := kodakGold()
 	nps.FilmSimulation = []string{"Classic Negative"}

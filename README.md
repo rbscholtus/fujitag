@@ -40,6 +40,7 @@ brew install exiftool
 fujitag scrape -limit 3                   # try a few articles
 fujitag scrape                            # build the recipe list in ~/.fujitag
 fujitag recipes -out recipes.csv          # compare all recipes in a spreadsheet
+fujitag recipes -format pratik -out film-recipes.js   # for pratik's Film Recipes app
 fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would write; changes nothing
 fujitag tag ~/Pictures/2026-12-12                                 # write it
 ```
@@ -56,6 +57,7 @@ Other tools work with Fujifilm recipe metadata. fujitag differs mainly in buildi
 | [Rodney Dyer's script](https://www.rodneydyer.com/extracting-fujifilm-simulation-data/) (shell, ExifTool) | Copies the recipe settings into fields Apple Photos and Lightroom show | Shows settings, not recipe names |
 | [fuji-recipes](https://www.npmjs.com/package/fuji-recipes) (TypeScript) | Parses recipe settings from a Fujifilm MakerNote | A building block for web apps |
 | Fujifilm X RAW Studio | Shows a shot's full settings | One photo at a time; no recipe names |
+| [Film Recipes](https://pratik2358.github.io/fuji-recipes/) ([pratik2358/fuji-recipes](https://github.com/pratik2358/fuji-recipes); web app) | Writes a recipe to a camera's custom setting (C1–C7) over USB, with previews; you can paste recipes and keep your own | Doesn't look at photos. `fujitag recipes -format pratik` adds your recipe list to it |
 
 ## Credits
 

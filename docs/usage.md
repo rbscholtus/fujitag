@@ -90,21 +90,54 @@ fujitag parse -lines FILE.html    # the text lines the parser sees
 
 ## fujitag recipes
 
-Writes all recipes in `recipes.json` as CSV, to compare them in a spreadsheet: one row per variant (a recipe with an X-Trans V and an X-Trans IV version gets two rows), one column per setting. It makes no requests; if `recipes.json` is out of date, `fujitag scrape -offline` rebuilds it from the saved pages.
+Writes all recipes in `recipes.json`, one entry per variant (a recipe with an X-Trans V and an X-Trans IV version gives two): as CSV, to compare them in a spreadsheet; as text; or for pratik's [Film Recipes](https://pratik2358.github.io/fuji-recipes/) web app, which writes a recipe to a camera's custom setting over USB. It makes no requests; if `recipes.json` is out of date, `fujitag scrape -offline` rebuilds it from the saved pages.
 
 ```sh
 fujitag recipes -out recipes.csv
-fujitag recipes > recipes.csv
+fujitag recipes -format text -out recipes.txt
+fujitag recipes -format pratik -out film-recipes.js
+fujitag recipes -format text -sensor "X-Trans V"
 ```
 
 | Flag | Default | |
 |---|---|---|
-| `-out FILE` | `-` | CSV file (`-` for standard output) |
+| `-out FILE` | `-` | file to write (`-` for standard output) |
+| `-format FORMAT` | `csv` | `csv`, `text` or `pratik` |
+| `-sensor SENSORS` | all; `X-Trans V,X-Trans IV` for `pratik` | only variants for these sensors, separated by commas (`X-Trans V`, `X-Trans IV`, `X-Trans III`, ...; case and spaces don't matter) |
 | `-recipes FILE` | `~/.fujitag/recipes.json` | made by `fujitag scrape` |
 
-Columns: `Recipe`, `Sensors`, `Film Simulation`, `Dynamic Range`, `D-Range Priority`, `Grain Roughness`, `Grain Size`, `Color Chrome Effect`, `Color Chrome FX Blue`, `White Balance`, `Kelvin`, `WB Red`, `WB Blue`, `Highlight`, `Shadow`, `Color`, `Sharpness`, `High ISO NR`, `Clarity`, `Mono Warm/Cool`, `Mono Magenta/Green`, `ISO`, `Exposure Compensation`, `URL`. Numbers have no `+` sign (`3`, `-1.5`), so spreadsheets sort them as numbers; dynamic range is `100`, `200`, `400` or `Auto`. A setting the recipe doesn't give is empty, and alternatives are joined with ` or ` (`Off or Weak`). Rows are in the order of `recipes.json`: by name, newest sensor first.
+When more than one variant of a recipe is written, each name gets the variant's sensors, and the article's year if those are the same too: `Kodachrome 64 (X-Trans V)`, `Kodachrome 64 (X-Trans IV, 2020)`, `Kodachrome 64 (X-Trans IV, 2019)`. CSV rows keep the plain recipe name, with the sensors in their own column.
 
-Like `recipes.json`, the CSV is for your own use: don't publish it.
+**CSV.** Columns: `Recipe`, `Sensors`, `Film Simulation`, `Dynamic Range`, `D-Range Priority`, `Grain Roughness`, `Grain Size`, `Color Chrome Effect`, `Color Chrome FX Blue`, `White Balance`, `Kelvin`, `WB Red`, `WB Blue`, `Highlight`, `Shadow`, `Color`, `Sharpness`, `High ISO NR`, `Clarity`, `Mono Warm/Cool`, `Mono Magenta/Green`, `ISO`, `Exposure Compensation`, `URL`. Numbers have no `+` sign (`3`, `-1.5`), so spreadsheets sort them as numbers; dynamic range is `100`, `200`, `400` or `Auto`. A setting the recipe doesn't give is empty, and alternatives are joined with ` or ` (`Off or Weak`). Rows are in the order of `recipes.json`: by name, newest sensor first.
+
+**Text.** A block of `Label: value` lines per variant, as published, with a blank line between blocks:
+
+```
+Name: Kodak Tri-X 400
+Sensors: X-Trans IV
+Film Simulation: Acros (or Acros+Ye, Acros+R, Acros+G)
+Dynamic Range: DR200
+Grain Effect: Strong, Large
+...
+ISO: ISO 1600 - 12800
+Exposure Compensation: +1/3 to +1 (typically)
+URL: https://fujixweekly.com/2020/06/18/fujifilm-x100v-film-simulation-recipe-kodak-tri-x-400/
+```
+
+Alternatives follow the first value in brackets, `(or ...)`. One block can be pasted into Film Recipes' **Paste recipe** box, which reads one recipe at a time and skips the `Sensors` and `URL` lines (and `D-Range Priority`, which it doesn't have). fujitag's own parser reads the blocks too.
+
+**pratik.** A JavaScript snippet that adds all recipes to **My recipes** in Film Recipes at once. To import:
+
+1. Open https://pratik2358.github.io/fuji-recipes/ in Chrome (or another desktop browser).
+2. Open the console: View → Developer → JavaScript Console (⌥⌘J).
+3. Paste the contents of `film-recipes.js` and press Enter. The first time, Chrome asks you to type `allow pasting` and paste again.
+4. The page reloads with the recipes under **My recipes**; search for `fujitag` to see only them.
+
+Running a newer export the same way replaces the recipes of the earlier one (they have ids starting with `fujitag-`) and keeps the recipes you made yourself, also ones you made by editing or duplicating an imported recipe. Delete an imported recipe in the app and it comes back with the next import. The recipes are stored in your browser only (its `localStorage`), so each browser needs its own import.
+
+The app holds one value per setting, so each setting gets the recipe's first value; alternatives and D-Range Priority are named in the recipe's description. The app's credit line links to the article. Because the app writes to X-Trans V cameras too, an X-Trans IV variant gets the X-Trans V adaptation that matching uses (Color Chrome FX Blue one step lower for Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass when the recipe has no X-Trans V version; see [matching.md](matching.md)), and its description says so. CSV and text are written as published.
+
+Like `recipes.json`, every export is for your own use: don't publish it.
 
 ## fujitag tag
 

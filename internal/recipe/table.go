@@ -56,13 +56,19 @@ func TableHeader() []string {
 func (r *Recipe) TableRows() [][]string {
 	rows := make([][]string, 0, len(r.Variants))
 	for _, v := range r.Variants {
-		row := make([]string, len(columns))
-		for i, c := range columns {
-			row[i] = c.cell(r.Name, v)
-		}
-		rows = append(rows, row)
+		rows = append(rows, TableRow(r.Name, v))
 	}
 	return rows
+}
+
+// TableRow is one variant of the recipe called name as a row of the recipe
+// table, in the order of TableHeader.
+func TableRow(name string, v *Variant) []string {
+	row := make([]string, len(columns))
+	for i, c := range columns {
+		row[i] = c.cell(name, v)
+	}
+	return row
 }
 
 func joinStrings(v []string) string { return strings.Join(v, " or ") }
