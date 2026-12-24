@@ -22,14 +22,27 @@ type Export struct {
 // sensors is empty; a variant without known sensors only then), in order,
 // with a name each.
 func Exports(recipes []*Recipe, sensors []string) []Export {
-	out := make([]Export, 0, len(recipes))
-	for _, r := range recipes {
+	return exports(recipes, func(r *Recipe) []*Variant {
 		var vs []*Variant
 		for _, v := range r.Variants {
 			if len(sensors) == 0 || slices.ContainsFunc(v.Sensors, func(s string) bool { return slices.Contains(sensors, s) }) {
 				vs = append(vs, v)
 			}
 		}
+		return vs
+	})
+}
+
+// ExportsForXTransV lists the variants of recipes to use on an X-Trans V
+// camera (XTransVVariants), in order, with a name each.
+func ExportsForXTransV(recipes []*Recipe) []Export {
+	return exports(recipes, (*Recipe).XTransVVariants)
+}
+
+func exports(recipes []*Recipe, variants func(*Recipe) []*Variant) []Export {
+	out := make([]Export, 0, len(recipes))
+	for _, r := range recipes {
+		vs := variants(r)
 		names := variantNames(r.Name, vs)
 		for i, v := range vs {
 			out = append(out, Export{Recipe: r, Variant: v, Name: names[i]})

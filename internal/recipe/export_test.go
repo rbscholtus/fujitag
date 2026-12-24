@@ -127,3 +127,43 @@ func TestPratikCases(t *testing.T) {
 		t.Errorf("slug %q", got)
 	}
 }
+
+// On X-Trans V: a recipe's X-Trans V variants if it has any; otherwise its
+// X-Trans IV variants that work as published or adapted.
+func TestXTransVVariants(t *testing.T) {
+	iv := func(film string, blue ...string) *Variant {
+		return &Variant{Sensors: []string{"X-Trans IV"}, FilmSimulation: []string{film}, ColorChromeFXBlue: blue}
+	}
+	v5 := &Variant{Sensors: []string{"X-Trans V"}, FilmSimulation: []string{"Classic Chrome"}}
+	old := &Variant{Sensors: []string{"X-Trans III"}, FilmSimulation: []string{"Provia"}}
+	for _, tc := range []struct {
+		name string
+		vs   []*Variant
+		want int // variants kept
+	}{
+		{"has X-Trans V: IV is the older version", []*Variant{v5, iv("Provia")}, 1},
+		{"IV works as published", []*Variant{iv("Velvia"), old}, 1},
+		{"IV adapted", []*Variant{iv("Classic Chrome", "Weak")}, 1},
+		{"IV with FX Blue Off can't be adapted", []*Variant{iv("Classic Negative", "Off")}, 0},
+		{"IV without FX Blue (X-T30) can't be adapted", []*Variant{iv("Eterna")}, 0},
+		{"two IV versions", []*Variant{iv("Acros"), iv("Eterna Bleach Bypass", "Strong")}, 2},
+	} {
+		r := &Recipe{Name: "R", Variants: tc.vs}
+		if got := r.XTransVVariants(); len(got) != tc.want {
+			t.Errorf("%s: %d variants, want %d", tc.name, len(got), tc.want)
+		}
+	}
+	recipes := []*Recipe{
+		{Name: "Both", Variants: []*Variant{v5, iv("Provia")}},
+		{Name: "Off", Variants: []*Variant{iv("Classic Chrome", "Off")}},
+		{Name: "Velvia", Variants: []*Variant{iv("Velvia")}},
+	}
+	es := ExportsForXTransV(recipes)
+	if len(es) != 2 || es[0].Name != "Both" || es[1].Name != "Velvia" {
+		t.Errorf("exports: %+v", es)
+	}
+	p, err := es[1].Pratik()
+	if err != nil || !strings.Contains(p.Description, "works on X-Trans V as published") {
+		t.Errorf("description %q, err %v", p.Description, err)
+	}
+}

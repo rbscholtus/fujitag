@@ -3,6 +3,7 @@ package recipe
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -79,6 +80,8 @@ func (e Export) Pratik() (PratikRecipe, error) {
 	if av := e.Recipe.AdaptForXTransV(v); av != nil {
 		v = av
 		desc[0] = sensors + " recipe, adapted for X-Trans V (Color Chrome FX Blue one step lower), imported with fujitag."
+	} else if !slices.Contains(v.Sensors, "X-Trans V") && slices.Contains(v.Sensors, "X-Trans IV") && !usesAdaptedSim(v) {
+		desc[0] = sensors + " recipe, which works on X-Trans V as published, imported with fujitag."
 	}
 	s := v.Settings
 	p := PratikRecipe{

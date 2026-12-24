@@ -37,10 +37,6 @@ const (
 	formatPratik = "pratik"
 )
 
-// pratikSensors are exported to pratik's app by default: it writes to recent
-// cameras, and X-Trans IV recipes are commonly used on X-Trans V.
-var pratikSensors = []string{"X-Trans V", "X-Trans IV"}
-
 func cmdRecipes(args []string, stdout io.Writer) error {
 	dir, err := dataDir()
 	if err != nil {
@@ -49,7 +45,7 @@ func cmdRecipes(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("recipes", flag.ContinueOnError)
 	out := fs.String("out", "-", "`file` to write (- for standard output)")
 	format := fs.String("format", formatCSV, "`format`: csv, text or pratik (for pratik's Film Recipes app)")
-	sensorFlag := fs.String("sensor", "", "only variants for these `sensors`, separated by commas, e.g. \"X-Trans V,X-Trans IV\" (default: all; for -format pratik X-Trans V and IV)")
+	sensorFlag := fs.String("sensor", "", "only variants for these `sensors`, separated by commas, e.g. \"X-Trans V,X-Trans IV\" (default: all; for -format pratik the recipes that work on X-Trans V)")
 	recipesPath := fs.String("recipes", filepath.Join(dir, recipesFile), "recipes `file`, made by fujitag scrape")
 	if help, err := parseFlags(fs, args, recipesHelp, []string{"out", "format", "sensor"}, stdout); help || err != nil {
 		return err
@@ -61,14 +57,16 @@ func cmdRecipes(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if *sensorFlag == "" && *format == formatPratik {
-		sensors = pratikSensors
-	}
 	recipes, err := loadRecipes(*recipesPath)
 	if err != nil {
 		return err
 	}
 	exports := recipe.Exports(recipes, sensors)
+	if *sensorFlag == "" && *format == formatPratik {
+		// The app writes to recent cameras: X-Trans V recipes, and X-Trans
+		// IV ones that work on X-Trans V as published or adapted.
+		exports = recipe.ExportsForXTransV(recipes)
+	}
 	switch *format {
 	case formatText:
 		return writeOut("recipes", *out, stdout, func(w io.Writer) error { return writeRecipesText(w, exports) })

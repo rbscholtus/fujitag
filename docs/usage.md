@@ -103,7 +103,7 @@ fujitag recipes -format text -sensor "X-Trans V"
 |---|---|---|
 | `-out FILE` | `-` | file to write (`-` for standard output) |
 | `-format FORMAT` | `csv` | `csv`, `text` or `pratik` |
-| `-sensor SENSORS` | all; `X-Trans V,X-Trans IV` for `pratik` | only variants for these sensors, separated by commas (`X-Trans V`, `X-Trans IV`, `X-Trans III`, ...; case and spaces don't matter) |
+| `-sensor SENSORS` | all; for `pratik` the recipes that work on X-Trans V (below) | only variants for these sensors, separated by commas (`X-Trans V`, `X-Trans IV`, `X-Trans III`, ...; case and spaces don't matter) |
 | `-recipes FILE` | `~/.fujitag/recipes.json` | made by `fujitag scrape` |
 
 When more than one variant of a recipe is written, each name gets the variant's sensors, and the article's year if those are the same too: `Kodachrome 64 (X-Trans V)`, `Kodachrome 64 (X-Trans IV, 2020)`, `Kodachrome 64 (X-Trans IV, 2019)`. CSV rows keep the plain recipe name, with the sensors in their own column.
@@ -133,7 +133,15 @@ Alternatives follow the first value in brackets, `(or ...)`. One block can be pa
 3. Paste the contents of `film-recipes.js` and press Enter. The first time, Chrome asks you to type `allow pasting` and paste again.
 4. The page reloads with the recipes under **My recipes**; search for `fujitag` to see only them.
 
-Running a newer export the same way replaces the recipes of the earlier one (they have ids starting with `fujitag-`) and keeps the recipes you made yourself, also ones you made by editing or duplicating an imported recipe. Delete an imported recipe in the app and it comes back with the next import. The recipes are stored in your browser only (its `localStorage`), so each browser needs its own import.
+Running a newer export the same way replaces the recipes of the earlier one (they have ids starting with `fujitag-`) and keeps the recipes you made yourself. An imported recipe you **edit** keeps its id, so the next import replaces your changes: to keep them, use **Duplicate** and edit the copy. Delete an imported recipe in the app and it comes back with the next import.
+
+Without `-sensor`, the pratik export has the recipes that work on an X-Trans V camera, one entry per recipe where possible:
+
+- a recipe's X-Trans V versions, when it has any (its X-Trans IV versions are then left out);
+- otherwise its X-Trans IV versions that work on X-Trans V as published (any film simulation but the four below);
+- and those adapted for X-Trans V (next paragraph).
+
+Left out are X-Trans IV recipes with Classic Chrome, Classic Negative, Eterna or Eterna Bleach Bypass and Color Chrome FX Blue Off or not given (recipes for the X-T30 and X-T3, which have no FX Blue): blue renders deeper on X-Trans V with those, and FX Blue can't go lower than Off. Older sensors' recipes are left out too. With `-sensor`, the export has exactly the variants for those sensors instead. The recipes are stored in your browser only (its `localStorage`), so each browser needs its own import.
 
 The app holds one value per setting, so each setting gets the recipe's first value; alternatives and D-Range Priority are named in the recipe's description. The app's credit line links to the article. Because the app writes to X-Trans V cameras too, an X-Trans IV variant gets the X-Trans V adaptation that matching uses (Color Chrome FX Blue one step lower for Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass when the recipe has no X-Trans V version; see [matching.md](matching.md)), and its description says so. CSV and text are written as published.
 
