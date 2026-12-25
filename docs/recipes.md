@@ -2,13 +2,12 @@
 
 ## Contents
 
-- [Recipes: format and vocabulary](#recipes-format-and-vocabulary)
-  - [Contents](#contents)
-  - [How articles are read](#how-articles-are-read)
-  - [Sensors and variants](#sensors-and-variants)
-  - [recipes.json](#recipesjson)
-  - [Vocabulary](#vocabulary)
-  - [overrides.json (phase B)](#overridesjson-phase-b)
+- [Contents](#contents)
+- [How articles are read](#how-articles-are-read)
+- [Sensors and variants](#sensors-and-variants)
+- [recipes.json](#recipesjson)
+- [Vocabulary](#vocabulary)
+- [overrides.json (phase B)](#overridesjson-phase-b)
 
 ## How articles are read
 

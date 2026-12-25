@@ -3,13 +3,12 @@
 How fujitag decides which recipe a photo was taken with (`internal/photo` decodes, `internal/match` matches). The settings come from the Fujifilm MakerNote, read with `exiftool -j -n -G1`; the recipes from `recipes.json` (an `overrides.json` for local fixes is planned).
 
 ## Contents
-- [Matching a photo to a recipe](#matching-a-photo-to-a-recipe)
-  - [Contents](#contents)
-  - [Settings compared](#settings-compared)
-  - [Score](#score)
-  - [Variants and sensors](#variants-and-sensors)
-  - [Result](#result)
-  - [Verification plan](#verification-plan)
+- [Contents](#contents)
+- [Settings compared](#settings-compared)
+- [Score](#score)
+- [Variants and sensors](#variants-and-sensors)
+- [Result](#result)
+- [Verification plan](#verification-plan)
 
 ## Settings compared
 

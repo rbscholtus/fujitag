@@ -4,17 +4,16 @@ What fujitag must do, and why it writes metadata where it does. The matching rul
 
 ## Contents
 
-- [Requirements](#requirements)
-  - [Contents](#contents)
-  - [Goal](#goal)
-  - [Principles](#principles)
-  - [File types](#file-types)
-  - [Where to record it: the options compared](#where-to-record-it-the-options-compared)
-  - [Decisions](#decisions)
-  - [Fields](#fields)
-  - [Behaviour](#behaviour)
-  - [Which apps read what](#which-apps-read-what)
-  - [Phases](#phases)
+- [Contents](#contents)
+- [Goal](#goal)
+- [Principles](#principles)
+- [File types](#file-types)
+- [Where to record it: the options compared](#where-to-record-it-the-options-compared)
+- [Decisions](#decisions)
+- [Fields](#fields)
+- [Behaviour](#behaviour)
+- [Which apps read what](#which-apps-read-what)
+- [Phases](#phases)
 
 ## Goal
 

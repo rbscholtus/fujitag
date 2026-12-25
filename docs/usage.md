@@ -1,17 +1,16 @@
 # Usage
 
 ## Contents
-- [Usage](#usage)
-  - [Contents](#contents)
-  - [Install](#install)
-  - [Where fujitag keeps its files](#where-fujitag-keeps-its-files)
-  - [fujitag scrape](#fujitag-scrape)
-  - [fujitag parse](#fujitag-parse)
-  - [fujitag describe](#fujitag-describe)
-  - [fujitag recipes](#fujitag-recipes)
-  - [fujitag tag](#fujitag-tag)
-  - [fujitag version](#fujitag-version)
-  - [Development](#development)
+- [Contents](#contents)
+- [Install](#install)
+- [Where fujitag keeps its files](#where-fujitag-keeps-its-files)
+- [fujitag scrape](#fujitag-scrape)
+- [fujitag parse](#fujitag-parse)
+- [fujitag describe](#fujitag-describe)
+- [fujitag recipes](#fujitag-recipes)
+- [fujitag tag](#fujitag-tag)
+- [fujitag version](#fujitag-version)
+- [Development](#development)
 
 ## Install
 
