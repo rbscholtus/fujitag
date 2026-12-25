@@ -1,5 +1,7 @@
 # Recipes: format and vocabulary
 
+For the films that recipes are named after, and when they were made, see [film-stocks.md](film-stocks.md).
+
 ## Contents
 
 - [Contents](#contents)

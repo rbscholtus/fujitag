@@ -59,6 +59,7 @@ The recipe list and its exports are for your own use: please don't publish them.
 - [Matching](docs/matching.md): which settings are compared and what counts as an exact or partial match.
 - [Decisions](docs/decisions.md): why it works the way it does, and the alternatives considered.
 - [Recipes](docs/recipes.md): how articles are parsed, the recipes.json format and vocabulary.
+- [Film stocks](docs/film-stocks.md): a timeline of the films that recipes are named after, 1935 to today.
 - [Transferring recipes to a camera](docs/camera-transfer.md): research for a possible separate tool, with a survey of existing tools and libraries. Not part of fujitag.
 
 ## Status

@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="1268" viewBox="0 0 680 1268" role="img" aria-labelledby="t d">
+<title id="t">Timeline of 43 film stocks, 1935 to 2026</title>
+<desc id="d">Bars show when each film stock was produced, grouped into slide, colour negative, cinema-based, black-and-white and instant film. The dates are in the table in docs/film-stocks.md.</desc>
+<style>text{font:12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#444;stroke:#fff;stroke-width:5px;stroke-linejoin:round;paint-order:stroke}.g{font-size:14px;font-weight:700;fill:#111}.y{text-anchor:middle}rect{stroke-width:.5}</style>
+<rect width="680" height="1268" fill="#fff"/>
+<line x1="40" x2="40" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="40" y="30">1930</text>
+<line x1="102.5" x2="102.5" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="102.5" y="30">1940</text>
+<line x1="165" x2="165" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="165" y="30">1950</text>
+<line x1="227.5" x2="227.5" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="227.5" y="30">1960</text>
+<line x1="290" x2="290" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="290" y="30">1970</text>
+<line x1="352.5" x2="352.5" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="352.5" y="30">1980</text>
+<line x1="415" x2="415" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="415" y="30">1990</text>
+<line x1="477.5" x2="477.5" y1="38" y2="1196" stroke="#555" stroke-width="1.5"/>
+<text class="g y" x="477.5" y="30">2000</text>
+<line x1="540" x2="540" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="540" y="30">2010</text>
+<line x1="602.5" x2="602.5" y1="38" y2="1196" stroke="#aaa" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="y" x="602.5" y="30">2020</text>
+<text class="g" x="40" y="56">Slide</text>
+<text x="71.25" y="76">Kodachrome → K-II → K25</text>
+<rect x="71.25" y="80" width="161.5" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Kodachrome: 1935–1961</title></rect>
+<rect x="233.75" y="80" width="80.25" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Kodachrome II: 1961–1974</title></rect>
+<rect x="315" y="80" width="175" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Kodachrome 25: 1974–2002</title></rect>
+<text x="240" y="100">Kodachrome-X → K64</text>
+<rect x="240" y="104" width="74" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Kodachrome-X: 1962–1974</title></rect>
+<rect x="315" y="104" width="218.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Kodachrome 64: 1974–2009</title></rect>
+<text x="140" y="124">Ektachrome → E100</text>
+<rect x="140" y="128" width="418.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Ektachrome: 1946–2013</title></rect>
+<rect x="590" y="128" width="50" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Ektachrome E100: 2018–now</title></rect>
+<text x="77.5" y="148">Agfacolor Neu → CT18 / Agfachrome</text>
+<rect x="77.5" y="152" width="136.5" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Agfacolor Neu and post-war Agfacolor slide film: 1936–1958</title></rect>
+<rect x="215" y="152" width="293.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Agfacolor CT18, later Agfachrome: 1958–2005</title></rect>
+<text x="408.75" y="172">Elite Chrome</text>
+<rect x="408.75" y="176" width="143.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Elite Chrome: 1989–2012</title></rect>
+<text x="415" y="196">Velvia 50</text>
+<rect x="415" y="200" width="93.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Velvia: 1990–2005</title></rect>
+<rect x="521.25" y="200" width="118.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Velvia 50: 2007–now</title></rect>
+<text x="508.75" y="220">Velvia 100</text>
+<rect x="508.75" y="224" width="131.25" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Velvia 100: 2005–now</title></rect>
+<text x="440" y="244">Provia 100 → 100F</text>
+<rect x="440" y="248" width="30.25" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Provia 100: 1994–1999</title></rect>
+<rect x="471.25" y="248" width="168.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Provia 100F: 1999–now</title></rect>
+<text x="440" y="268">Sensia</text>
+<rect x="440" y="272" width="106.25" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Sensia: 1994–2011</title></rect>
+<text x="458.75" y="292">Astia</text>
+<rect x="458.75" y="296" width="93.75" height="6" rx="2" fill="#FAECE7" stroke="#993C1D"><title>Astia 100 / 100F: 1997–2012</title></rect>
+<text class="g" x="40" y="320">Colour negative</text>
+<text x="115" y="340">Kodacolor → Gold</text>
+<rect x="115" y="344" width="286.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Kodacolor: 1942–1988</title></rect>
+<rect x="402.5" y="344" width="237.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Kodacolor Gold, Gold 200: 1988–now</title></rect>
+<text x="640" y="364" text-anchor="end">Kodacolor 100 / 200 revival</text>
+<rect x="633.75" y="368" width="6.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Kodacolor 100 / 200: 2025–now</title></rect>
+<text x="402.5" y="388">Gold 400 → Max 400 → Ultramax</text>
+<rect x="402.5" y="392" width="86.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Kodacolor Gold 400, Gold 400: 1988–2002</title></rect>
+<rect x="490" y="392" width="30.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Max 400: 2002–2007</title></rect>
+<rect x="521.25" y="392" width="118.75" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Ultramax 400: 2007–now</title></rect>
+<text x="415" y="412">ColorPlus 200</text>
+<rect x="415" y="416" width="225" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>ColorPlus 200: 1990–now</title></rect>
+<text x="458.75" y="436">Pro Image 100</text>
+<rect x="458.75" y="440" width="174" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Pro Image 100: 1997–2025</title></rect>
+<rect x="633.75" y="440" width="6.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B" stroke-dasharray="3 2"><title>Pro Image 100: about 2025–now</title></rect>
+<text x="465" y="460">Portra</text>
+<rect x="465" y="464" width="74" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Portra NC / VC: 1998–2010</title></rect>
+<rect x="540" y="464" width="100" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Portra 160 / 400: 2010–now</title></rect>
+<text x="527.5" y="484">Ektar 100</text>
+<rect x="527.5" y="488" width="112.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Ektar 100: 2008–now</title></rect>
+<text x="158.75" y="508">Agfacolor → Vista</text>
+<rect x="158.75" y="512" width="324" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Agfacolor: 1949–2001</title></rect>
+<rect x="483.75" y="512" width="25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Vista: 2001–2005</title></rect>
+<text x="108.75" y="532">Sakuracolor → Konica SR / VX → Centuria</text>
+<rect x="108.75" y="536" width="280.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Sakuracolor: 1941–1986</title></rect>
+<rect x="390" y="536" width="80.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Konica SR to VX: 1986–1999</title></rect>
+<rect x="471.25" y="536" width="50" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Centuria: 1999–2007</title></rect>
+<text x="408.75" y="556">Super HG → Superia X-tra 400</text>
+<rect x="408.75" y="560" width="55.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Super HG: 1989–1998</title></rect>
+<rect x="465" y="560" width="162.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Superia 400, X-tra 400: 1998–2024</title></rect>
+<text x="408.75" y="580">Reala</text>
+<rect x="408.75" y="584" width="150" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Reala: 1989–2013</title></rect>
+<text x="415" y="604">C200 → Fujifilm 200</text>
+<rect x="415" y="608" width="192.75" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Fujicolor C200: 1990–2021</title></rect>
+<rect x="608.75" y="608" width="31.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Fujifilm 200: 2021–now</title></rect>
+<text x="446.25" y="628">NPS 160 → Pro 160S / NS</text>
+<rect x="446.25" y="632" width="55.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B" stroke-dasharray="3 2"><title>NPS 160: about 1995–2004</title></rect>
+<rect x="502.5" y="632" width="106.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Pro 160S / NS: 2004–2021</title></rect>
+<text x="502.5" y="652">Pro 400H</text>
+<rect x="502.5" y="656" width="106.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Pro 400H: 2004–2021</title></rect>
+<text x="496.25" y="676">Natura 1600</text>
+<rect x="496.25" y="680" width="87.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Superia / Natura 1600: 2003–2017</title></rect>
+<text x="640" y="700" text-anchor="end">Harman Phoenix / II / 125</text>
+<rect x="621.25" y="704" width="11.5" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Phoenix 200: 2023–2025</title></rect>
+<rect x="633.75" y="704" width="6.25" height="6" rx="2" fill="#FAEEDA" stroke="#854F0B"><title>Phoenix II 200: 2025–now</title></rect>
+<text class="g" x="40" y="728">Cinema-based</text>
+<text x="640" y="748" text-anchor="end">Kodak Vision3 500T / 250D / 50D (motion picture)</text>
+<rect x="521.25" y="752" width="118.75" height="6" rx="2" fill="#EEEDFE" stroke="#534AB7"><title>Vision3: 2007–now</title></rect>
+<text x="640" y="772" text-anchor="end">CineStill 800T</text>
+<rect x="558.75" y="776" width="81.25" height="6" rx="2" fill="#EEEDFE" stroke="#534AB7"><title>CineStill 800T: 2013–now</title></rect>
+<text x="640" y="796" text-anchor="end">CineStill 50D / 400D</text>
+<rect x="571.25" y="800" width="68.75" height="6" rx="2" fill="#EEEDFE" stroke="#534AB7"><title>CineStill 50D / 400D: 2015–now</title></rect>
+<text class="g" x="40" y="824">Black and white</text>
+<text x="190" y="844">Tri-X</text>
+<rect x="190" y="848" width="450" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Tri-X: 1954–now</title></rect>
+<text x="190" y="868">Plus-X</text>
+<rect x="190" y="872" width="356.25" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Plus-X Pan: 1954–2011</title></rect>
+<text x="202.5" y="892">Panatomic-X</text>
+<rect x="202.5" y="896" width="193.75" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Panatomic-X: 1956–1987</title></rect>
+<text x="202.5" y="916">Verichrome Pan</text>
+<rect x="202.5" y="920" width="287.5" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Verichrome Pan: 1956–2002</title></rect>
+<text x="71.25" y="940">Ilford HP → HP5 Plus</text>
+<rect x="71.25" y="944" width="336.5" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>HP to HP5: 1935–1989</title></rect>
+<rect x="408.75" y="944" width="231.25" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>HP5 Plus: 1989–now</title></rect>
+<text x="71.25" y="964">Ilford FP → FP4 Plus</text>
+<rect x="71.25" y="968" width="342.75" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>FP to FP4: 1935–1990</title></rect>
+<rect x="415" y="968" width="225" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>FP4 Plus: 1990–now</title></rect>
+<text x="152.5" y="988">Pan F → Pan F Plus</text>
+<rect x="152.5" y="992" width="274" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Pan F: 1948–1992</title></rect>
+<rect x="427.5" y="992" width="212.5" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Pan F Plus: 1992–now</title></rect>
+<text x="340" y="1012">Neopan 400</text>
+<rect x="340" y="1016" width="225" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Neopan 400: 1978–2014</title></rect>
+<text x="390" y="1036">T-Max</text>
+<rect x="390" y="1040" width="250" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>T-Max: 1986–now</title></rect>
+<text x="415" y="1060">Ilford Delta</text>
+<rect x="415" y="1064" width="225" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Delta: 1990–now</title></rect>
+<text x="421.25" y="1084">Fomapan</text>
+<rect x="421.25" y="1088" width="218.75" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Fomapan: 1991–now</title></rect>
+<text x="477.5" y="1108">Acros → Acros II</text>
+<rect x="477.5" y="1112" width="112.5" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Neopan 100 Acros: 2000–2018</title></rect>
+<rect x="596.25" y="1112" width="43.75" height="6" rx="2" fill="#EFEFEF" stroke="#5E5E5E"><title>Acros II: 2019–now</title></rect>
+<text class="g" x="40" y="1136">Instant</text>
+<text x="152.5" y="1156">Polaroid → Impossible / Polaroid</text>
+<rect x="152.5" y="1160" width="375" height="6" rx="2" fill="#E1F5EE" stroke="#0F6E56"><title>Polaroid: 1948–2008</title></rect>
+<rect x="540" y="1160" width="100" height="6" rx="2" fill="#E1F5EE" stroke="#0F6E56"><title>Impossible Project, Polaroid: 2010–now</title></rect>
+<text x="465" y="1180">Instax</text>
+<rect x="465" y="1184" width="175" height="6" rx="2" fill="#E1F5EE" stroke="#0F6E56"><title>Instax: 1998–now</title></rect>
+<rect x="40" y="1210" width="10" height="10" rx="2" fill="#FAECE7" stroke="#993C1D"/><text x="54" y="1219">Slide</text>
+<rect x="110" y="1210" width="10" height="10" rx="2" fill="#FAEEDA" stroke="#854F0B"/><text x="124" y="1219">Colour negative</text>
+<rect x="240" y="1210" width="10" height="10" rx="2" fill="#EEEDFE" stroke="#534AB7"/><text x="254" y="1219">Cinema-based</text>
+<rect x="360" y="1210" width="10" height="10" rx="2" fill="#EFEFEF" stroke="#5E5E5E"/><text x="374" y="1219">Black and white</text>
+<rect x="490" y="1210" width="10" height="10" rx="2" fill="#E1F5EE" stroke="#0F6E56"/><text x="504" y="1219">Instant</text>
+<text x="40" y="1240">Joined bars = renamed or successor. Gap = discontinued, then revived.</text>
+<text x="40" y="1256">Dashed = dates unsure (start of NPS 160; whether Pro Image 100 is still made).</text></svg>
