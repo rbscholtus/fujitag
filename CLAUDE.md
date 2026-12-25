@@ -1,6 +1,12 @@
 # CLAUDE.md
 
-fujitag: recognises the Fujifilm film simulation recipe a photo was taken with (from its MakerNote settings, matched against Fuji X Weekly recipes) and records it as title, description and keywords in JPEG/HEIF files and in the RAF's sidecar `DSCF1234.RAF.xmp`. Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md), [docs/recipes.md](docs/recipes.md) and [docs/decisions.md](docs/decisions.md). Don't repeat their content here.
+fujitag does three things with Fujifilm film simulation recipes:
+
+- **Builds a recipe list** from Fuji X Weekly (`scrape`), to which the user's AI agent can add authors and descriptions (`describe`).
+- **Recognises and tags photos** (`tag`): matches a photo's MakerNote settings against the list and records the recipe as title, description and keywords in JPEG/HEIF files and in the RAF's sidecar `DSCF1234.RAF.xmp`.
+- **Exports the recipes** (`recipes`) as CSV, text, or an import for pratik's Film Recipes web app.
+
+Go, with ExifTool for metadata. Start with the [README](README.md); details are in [docs/requirements.md](docs/requirements.md), [docs/matching.md](docs/matching.md), [docs/usage.md](docs/usage.md), [docs/recipes.md](docs/recipes.md) and [docs/decisions.md](docs/decisions.md). Don't repeat their content here.
 
 ## Keep the docs current
 

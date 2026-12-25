@@ -1,6 +1,6 @@
-// Command fujitag recognises the Fujifilm film simulation recipe a photo was
-// taken with and writes it where photo apps can show it. See README.md and
-// docs/usage.md.
+// Command fujitag builds a list of Fujifilm film simulation recipes, recognises
+// which one a photo was taken with and writes it where photo apps can show it,
+// and exports the list for use elsewhere. See README.md and docs/usage.md.
 package main
 
 import (
@@ -25,17 +25,26 @@ import (
 // version is set at release time with -ldflags "-X main.version=v1.2.3".
 var version = "dev"
 
-const usage = `fujitag: recognise Fujifilm film simulation recipes in your photos.
+const usage = `fujitag: build a list of Fujifilm film simulation recipes, recognise them in
+your photos, and export them.
 
-Usage:
+Usage: fujitag <command> [flags]
+
+Build the recipe list:
   fujitag scrape [flags]        build recipes.json from Fuji X Weekly
-  fujitag parse FILE.html...    show the recipes found in saved article pages
-  fujitag recipes [flags]       all recipes as CSV or text, or for pratik's Film Recipes app
   fujitag describe [flags]      let your AI agent add an author and description to each recipe
+  fujitag parse FILE.html...    show the recipes found in saved article pages
+
+Recognise and tag photos:
   fujitag tag [flags] PHOTO|DIR...
-                                record the recipe of each JPEG/HEIF in its metadata
+                                record each photo's recipe in the JPEG/HEIF and the RAF's sidecar
   fujitag tag -dry-run PHOTO|DIR...
                                 change nothing; show matches and changes as CSV
+
+Export the recipes:
+  fujitag recipes [flags]       all recipes as CSV or text, or for pratik's Film Recipes app
+
+Other:
   fujitag version               print the version
 
 Run "fujitag <command> -h" for help on a command, -help-all for all its flags.
