@@ -2,6 +2,20 @@
 
 What fujitag must do, and why it writes metadata where it does. The matching rules are in [matching.md](matching.md); how to run it is in [usage.md](usage.md); the reasoning behind the main choices, with the alternatives considered, is in [decisions.md](decisions.md).
 
+## Contents
+
+- [Requirements](#requirements)
+  - [Contents](#contents)
+  - [Goal](#goal)
+  - [Principles](#principles)
+  - [File types](#file-types)
+  - [Where to record it: the options compared](#where-to-record-it-the-options-compared)
+  - [Decisions](#decisions)
+  - [Fields](#fields)
+  - [Behaviour](#behaviour)
+  - [Which apps read what](#which-apps-read-what)
+  - [Phases](#phases)
+
 ## Goal
 
 For every Fujifilm photo in a folder tree (JPEG, HEIF and RAF), work out which film simulation recipe it was taken with and record that where photo apps show it. By default:
@@ -117,6 +131,7 @@ Apple Photos reads the file once, when you import it, and doesn't read it again.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, `-dry-run` CSV; checked on reference shots | done |
 | C | Writing title, description and keywords and the fujitag fields, in the JPEG/HEIF and the RAF's sidecar, and cleaning up the other places (R4–R11); replaces the old `fuji-filmsim-to-xmp.command` script | done; checked in Apple Photos, FastRawViewer and Finder |
+| Recipes | `fujitag recipes`: export as CSV, text and for Film Recipes; `fujitag describe`: authors and descriptions from your AI agent | done |
 | Test | 1–2 weeks of real shooting: every result checked in the apps, matching rules tuned, docs reviewed for new users. Done with release candidates (`v0.1.0-rc.N`) | in progress, since 2026-12-16 |
 | Release | `v0.1.0`: first full GitHub release, with macOS binaries; announced (r/fujifilm, Fuji X Weekly community, film simulation groups) to get feedback | after testing |
 | D | Apple Photos: update photos already in the library through `osxphotos`. Only needed for photos imported before they were tagged | maybe, later |

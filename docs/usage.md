@@ -1,5 +1,18 @@
 # Usage
 
+## Contents
+- [Usage](#usage)
+  - [Contents](#contents)
+  - [Install](#install)
+  - [Where fujitag keeps its files](#where-fujitag-keeps-its-files)
+  - [fujitag scrape](#fujitag-scrape)
+  - [fujitag parse](#fujitag-parse)
+  - [fujitag describe](#fujitag-describe)
+  - [fujitag recipes](#fujitag-recipes)
+  - [fujitag tag](#fujitag-tag)
+  - [fujitag version](#fujitag-version)
+  - [Development](#development)
+
 ## Install
 
 On a Mac (Apple silicon or Intel), copy the install command from the top of the [release](https://github.com/rbscholtus/fujitag/releases) you want and paste it into Terminal. It looks like this, with the version filled in, and puts `fujitag` in the current folder:

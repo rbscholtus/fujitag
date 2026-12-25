@@ -1,5 +1,15 @@
 # Recipes: format and vocabulary
 
+## Contents
+
+- [Recipes: format and vocabulary](#recipes-format-and-vocabulary)
+  - [Contents](#contents)
+  - [How articles are read](#how-articles-are-read)
+  - [Sensors and variants](#sensors-and-variants)
+  - [recipes.json](#recipesjson)
+  - [Vocabulary](#vocabulary)
+  - [overrides.json (phase B)](#overridesjson-phase-b)
+
 ## How articles are read
 
 Fuji X Weekly articles list a recipe as one setting per line:
