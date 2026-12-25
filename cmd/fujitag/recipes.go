@@ -37,7 +37,7 @@ const (
 	formatPratik = "pratik"
 )
 
-func cmdRecipes(args []string, stdout io.Writer) error {
+func cmdRecipes(args []string, stdout, stderr io.Writer) error {
 	dir, err := dataDir()
 	if err != nil {
 		return err
@@ -71,6 +71,15 @@ func cmdRecipes(args []string, stdout io.Writer) error {
 	case formatText:
 		return writeOut("recipes", *out, stdout, func(w io.Writer) error { return writeRecipesText(w, exports) })
 	case formatPratik:
+		without := 0
+		for _, e := range exports {
+			if e.Variant.Description == "" {
+				without++
+			}
+		}
+		if without > 0 {
+			fmt.Fprintf(stderr, "%d of these %d recipes have no author and description; your AI agent can add them: see \"fujitag describe -h\"\n", without, len(exports))
+		}
 		return writeOut("recipes", *out, stdout, func(w io.Writer) error { return writePratik(w, exports) })
 	}
 	records := make([][]string, len(exports))

@@ -167,3 +167,22 @@ func TestXTransVVariants(t *testing.T) {
 		t.Errorf("description %q, err %v", p.Description, err)
 	}
 }
+
+// A described recipe: the author, and the description followed only by the
+// notes that matter when using it.
+func TestPratikDescribed(t *testing.T) {
+	v := &Variant{Sensors: []string{"X-Trans IV"}, Author: "Ann", Description: "Soft and warm",
+		FilmSimulation: []string{"Classic Negative"}, ColorChromeFXBlue: []string{"Strong"}, DRangePriority: []string{"Weak"},
+		DynamicRange: []string{"200", "400"}}
+	r := &Recipe{Name: "NPS", Variants: []*Variant{v}}
+	p, err := Export{Recipe: r, Variant: v, Name: r.Name}.Pratik()
+	want := "Soft and warm. Adapted for X-Trans V: Color Chrome FX Blue one step lower. " +
+		"Set D-Range Priority Weak on the camera by hand. The recipe allows: Dynamic Range 200 or 400."
+	if err != nil || p.By != "Ann" || p.Description != want {
+		t.Errorf("by %q, description %q, err %v", p.By, p.Description, err)
+	}
+	v.FilmSimulation, v.DRangePriority, v.DynamicRange = []string{"Velvia"}, nil, nil
+	if p, err := (Export{Recipe: r, Variant: v, Name: r.Name}).Pratik(); err != nil || p.Description != v.Description+"." {
+		t.Errorf("without notes: %q, err %v", p.Description, err)
+	}
+}

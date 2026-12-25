@@ -348,7 +348,7 @@ func foundKey(f Found) string {
 func get(ctx context.Context, opts Options, rawURL string, fresh bool) (body []byte, cached bool, err error) {
 	path := ""
 	if opts.CacheDir != "" {
-		path = filepath.Join(opts.CacheDir, cacheName(rawURL))
+		path = CachePath(opts.CacheDir, rawURL)
 		if !fresh || opts.Offline {
 			if b, err := os.ReadFile(path); err == nil {
 				return b, true, nil
@@ -379,6 +379,9 @@ func get(ctx context.Context, opts Options, rawURL string, fresh bool) (body []b
 	}
 	return resp.Body, false, nil
 }
+
+// CachePath is where the page of a URL is saved in the cache folder dir.
+func CachePath(dir, rawURL string) string { return filepath.Join(dir, cacheName(rawURL)) }
 
 // cacheName maps a URL to a file name: the path with "/" as "_".
 func cacheName(rawURL string) string {

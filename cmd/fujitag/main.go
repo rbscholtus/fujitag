@@ -31,6 +31,7 @@ Usage:
   fujitag scrape [flags]        build recipes.json from Fuji X Weekly
   fujitag parse FILE.html...    show the recipes found in saved article pages
   fujitag recipes [flags]       all recipes as CSV or text, or for pratik's Film Recipes app
+  fujitag describe [flags]      let your AI agent add an author and description to each recipe
   fujitag tag [flags] PHOTO|DIR...
                                 record the recipe of each JPEG/HEIF in its metadata
   fujitag tag -dry-run PHOTO|DIR...
@@ -52,6 +53,9 @@ Everything is kept in ~/.fujitag. Two files there are yours to edit:
   extra-urls.txt   more articles to read, and corrected recipe names
   skip-urls.txt    articles never to read
 scrape creates them with a few defaults if they don't exist.
+
+Afterwards your AI agent can add an author and a description to each recipe:
+see "fujitag describe -h". Later scrapes keep them.
 
 Examples:
   fujitag scrape -limit 3       try it on three articles first
@@ -92,7 +96,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "parse":
 		return cmdParse(args[1:], stdout)
 	case "recipes":
-		return cmdRecipes(args[1:], stdout)
+		return cmdRecipes(args[1:], stdout, stderr)
+	case "describe":
+		return cmdDescribe(args[1:], os.Stdin, stdout)
 	case "tag", "match":
 		return cmdTag(ctx, args[1:], stdout, stderr)
 	case "version", "-v", "--version":
@@ -150,6 +156,12 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		skip = append(skip, e.URL)
 	}
 
+	// Before fetching: a recipe list that can't be read may hold details that
+	// writing a new one would lose.
+	if _, err := existingDetails(*out); err != nil {
+		return err
+	}
+
 	res, err := scrape.Run(ctx, scrape.Options{
 		Listings: listings,
 		Extras:   extraList,
@@ -166,18 +178,39 @@ func cmdScrape(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
-	data, err := res.JSON()
+	details, err := existingDetails(*out) // again: describe may have added some meanwhile
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(*out, data, 0o600); err != nil {
-		return fmt.Errorf("write recipes: %w", err)
+	file := res.File(details)
+	data, err := file.JSON()
+	if err != nil {
+		return err
+	}
+	if err := replaceFile(*out, data); err != nil {
+		return err
 	}
 	if err := os.WriteFile(*report, []byte(res.Report()), 0o600); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}
 	fmt.Fprintf(stdout, "%d recipes from %d articles → %s (report: %s)\n", len(res.Recipes), len(res.Pages), *out, *report)
+	if n := len(file.Undescribed()); n > 0 {
+		fmt.Fprint(stdout, describeHint(n, describeCommand(fs)))
+	}
 	return nil
+}
+
+// existingDetails reads the details in a recipes.json that a scrape is about
+// to replace; none if there is no such file.
+func existingDetails(path string) ([]scrape.Detail, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	f, err := loadRecipesFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("the recipe list can't be read, and replacing it would lose its authors and descriptions; repair, move or delete it first: %w", err)
+	}
+	return f.Details, nil
 }
 
 func cmdParse(args []string, stdout io.Writer) error {

@@ -16,15 +16,23 @@ type File struct {
 	Generated string           `json:"generated"`
 	Listings  []string         `json:"listings"`
 	Recipes   []*recipe.Recipe `json:"recipes"`
+	Details   []Detail         `json:"details,omitempty"` // from fujitag describe
 }
 
-// JSON encodes the result as recipes.json.
-func (r *Result) JSON() ([]byte, error) {
-	f := File{
+// File is the result as recipes.json, with the details of an earlier one.
+func (r *Result) File(details []Detail) *File {
+	f := &File{
 		Generated: r.Time.UTC().Format("2006-01-02T15:04:05Z"),
 		Listings:  r.Listings,
 		Recipes:   r.Recipes,
+		Details:   details,
 	}
+	f.ApplyDetails()
+	return f
+}
+
+// JSON encodes recipes.json.
+func (f *File) JSON() ([]byte, error) {
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return nil, fmt.Errorf("encode recipes: %w", err)

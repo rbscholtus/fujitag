@@ -44,7 +44,7 @@ func TestRunParse(t *testing.T) {
 
 // The usage text must mention every command that run() accepts.
 func TestUsageListsCommands(t *testing.T) {
-	for _, cmd := range []string{"scrape", "parse", "recipes", "tag", "version"} {
+	for _, cmd := range []string{"scrape", "parse", "recipes", "describe", "tag", "version"} {
 		if !strings.Contains(usage, "fujitag "+cmd) {
 			t.Errorf("usage doesn't mention %q", cmd)
 		}

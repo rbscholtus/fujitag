@@ -69,23 +69,35 @@ var pratikWB = map[string]string{
 // settings the app doesn't have are named in the description. An X-Trans IV
 // variant is adapted for X-Trans V (AdaptForXTransV), because the app writes
 // to X-Trans V cameras. A setting the recipe doesn't give keeps the app's
-// default. It fails for a film simulation the app doesn't know.
+// default. A recipe with a description of its own gets that first, followed
+// only by the notes that matter when using it. It fails for a film simulation the app doesn't know.
 func (e Export) Pratik() (PratikRecipe, error) {
 	v := e.Variant
 	sensors := strings.Join(v.Sensors, ", ")
 	if sensors == "" {
 		sensors = "Fujifilm"
 	}
+	about, author := v.Description, v.Author
 	desc := []string{sensors + " recipe, imported with fujitag."}
+	if about != "" {
+		if !strings.ContainsAny(about[len(about)-1:], ".!?") {
+			about += "."
+		}
+		desc[0] = about
+	}
 	if av := e.Recipe.AdaptForXTransV(v); av != nil {
 		v = av
-		desc[0] = sensors + " recipe, adapted for X-Trans V (Color Chrome FX Blue one step lower), imported with fujitag."
-	} else if !slices.Contains(v.Sensors, "X-Trans V") && slices.Contains(v.Sensors, "X-Trans IV") && !usesAdaptedSim(v) {
+		if about != "" {
+			desc = append(desc, "Adapted for X-Trans V: Color Chrome FX Blue one step lower.")
+		} else {
+			desc[0] = sensors + " recipe, adapted for X-Trans V (Color Chrome FX Blue one step lower), imported with fujitag."
+		}
+	} else if about == "" && !slices.Contains(v.Sensors, "X-Trans V") && slices.Contains(v.Sensors, "X-Trans IV") && !usesAdaptedSim(v) {
 		desc[0] = sensors + " recipe, which works on X-Trans V as published, imported with fujitag."
 	}
 	s := v.Settings
 	p := PratikRecipe{
-		ID: PratikIDPrefix + slug(e.Name), Name: e.Name, Site: siteName(v.URL), URL: v.URL,
+		ID: PratikIDPrefix + slug(e.Name), Name: e.Name, By: author, Site: siteName(v.URL), URL: v.URL,
 		Grain: "off", ColorChrome: "off", ColorChromeBlue: "off", SmoothSkin: "off",
 		WB: "auto", Kelvin: 5500, DR: "100", ISO: s.ISO, Exposure: s.Exposure,
 	}

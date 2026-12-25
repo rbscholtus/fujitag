@@ -39,6 +39,7 @@ Install fujitag with the command at the top of the [release page](https://github
 brew install exiftool
 fujitag scrape -limit 3                   # try a few articles
 fujitag scrape                            # build the recipe list in ~/.fujitag
+fujitag describe                          # for your AI agent: add authors and descriptions (optional)
 fujitag recipes -out recipes.csv          # compare all recipes in a spreadsheet
 fujitag recipes -format pratik -out film-recipes.js   # for pratik's Film Recipes app
 fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would write; changes nothing

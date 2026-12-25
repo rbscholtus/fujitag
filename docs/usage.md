@@ -60,7 +60,8 @@ What it does:
 2. Adds the articles in `extra-urls.txt`: recipes you use that aren't on a listing. One URL per line, optionally `URL | Recipe name`; for an article that *is* on a listing, the name replaces the article's, which is how spelling mistakes in titles are fixed (the defaults have "Kodak Porta 160" → "Kodak Portra 160"). Leaves out the articles in `skip-urls.txt` (same format), for recipes you don't want recognised; the defaults are the "Can AI Make a Fujifilm Recipe?" article, the two 14-recipe overviews and three old double-exposure recipes.
 3. Fetches each article politely: it checks robots.txt, waits 3 seconds between requests, and keeps every page in `~/.fujitag/cache/`. Later runs read the cache; only the listings are fetched again.
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...), works out which sensors each one is for, and merges versions of the same recipe into one recipe with variants. See [recipes.md](recipes.md).
-5. Writes `recipes.json` and `scrape-report.md` in `~/.fujitag`.
+5. Writes `recipes.json` and `scrape-report.md` in `~/.fujitag`. Authors and descriptions added earlier (see [fujitag describe](#fujitag-describe)) are kept, also with `-limit`; if the existing `recipes.json` can't be read, scrape stops rather than lose them.
+6. If recipes have no author and description yet, ends with a prompt to paste into your AI agent.
 
 Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), recipes with several variants (check that they really are the same recipe), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings (older recipes that only lack FX Blue, Clarity or grain size, which older cameras don't have, are counted rather than listed), different recipes with identical settings, the number of recipes per film simulation and per sensor, and a table of all recipes (name, film simulation, sensors, article links).
 
@@ -87,6 +88,32 @@ Shows what the parser finds in saved pages, for checking a page the report flagg
 fujitag parse ~/.fujitag/cache/2023_10_24_kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe.html
 fujitag parse -lines FILE.html    # the text lines the parser sees
 ```
+
+## fujitag describe
+
+Lets your own AI agent (Claude Code, Codex, ...) add the author of each recipe and a short description of its look, from the saved articles. Optional; the pratik export shows them. Paste this into the agent:
+
+```
+Run "fujitag describe" and follow its instructions until no recipes are left.
+```
+
+If `fujitag` isn't on your `PATH`, copy the prompt that `fujitag scrape` ends with: it has the full path.
+
+`fujitag describe` prints instructions for the agent and the next 20 recipes without details, each with its saved page. The agent reads the pages with `fujitag parse -lines`, writes its answers to a JSON file and saves them:
+
+```sh
+fujitag describe                        # instructions and the next 20 recipes
+fujitag describe -import details.json   # check the answers and save them in recipes.json
+```
+
+An import is checked first and saved completely or not at all. Every entry needs the `url` and `name` of a recipe in the list, an `author` (at most 80 characters) and a `description` (at most 300), without line breaks. To correct an entry, import it again: it replaces the earlier one. The settings are never changed. fujitag itself makes no requests; your agent does send the article text to its AI provider.
+
+| Flag | Default | |
+|---|---|---|
+| `-import FILE` | | the agent's answers to save (`-` for standard input) |
+| `-limit N` | 20 | list at most N recipes (0 = all) |
+| `-recipes FILE` | `~/.fujitag/recipes.json` | made by `fujitag scrape` |
+| `-cache DIR` | `~/.fujitag/cache` | saved pages |
 
 ## fujitag recipes
 
@@ -156,6 +183,8 @@ Without `-sensor`, the pratik export has the recipes that work on an X-Trans V c
 Left out are X-Trans IV recipes with Classic Chrome, Classic Negative, Eterna or Eterna Bleach Bypass and Color Chrome FX Blue Off or not given (recipes for the X-T30 and X-T3, which have no FX Blue): blue renders deeper on X-Trans V with those, and FX Blue can't go lower than Off. Older sensors' recipes are left out too. With `-sensor`, the export has exactly the variants for those sensors instead. The recipes are stored in your browser only (its `localStorage`), so each browser needs its own import.
 
 The app holds one value per setting, so each setting gets the recipe's first value; alternatives and D-Range Priority are named in the recipe's description. The app's credit line links to the article. Because the app writes to X-Trans V cameras too, an X-Trans IV variant gets the X-Trans V adaptation that matching uses (Color Chrome FX Blue one step lower for Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass when the recipe has no X-Trans V version; see [matching.md](matching.md)), and its description says so. CSV and text are written as published.
+
+After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line) and its description, both of which its search finds. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author and description.
 
 Like `recipes.json`, every export is for your own use: don't publish it.
 

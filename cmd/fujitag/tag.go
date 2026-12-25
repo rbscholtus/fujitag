@@ -432,6 +432,15 @@ func existingSidecars(path string) []string {
 }
 
 func loadRecipes(path string) ([]*recipe.Recipe, error) {
+	f, err := loadRecipesFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return f.Recipes, nil
+}
+
+// loadRecipesFile reads recipes.json and gives its recipes their details.
+func loadRecipesFile(path string) (*scrape.File, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("there is no recipe list yet: run \"fujitag scrape\" first (looked for %s)", path)
@@ -443,7 +452,8 @@ func loadRecipes(path string) ([]*recipe.Recipe, error) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return f.Recipes, nil
+	f.ApplyDetails()
+	return &f, nil
 }
 
 // photoFiles expands folders into the JPEG, HEIF and RAF files in them. RAF
