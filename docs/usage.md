@@ -199,6 +199,8 @@ The app holds one value per setting, so each setting gets the recipe's first val
 
 After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line) and its description, both of which its search finds. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author and description.
 
+Other tools that write recipes to a camera are compared in [camera-transfer.md](camera-transfer.md#tools-and-libraries).
+
 Like `recipes.json`, every export is for your own use: don't publish it.
 
 ## fujitag tag

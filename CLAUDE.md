@@ -19,7 +19,7 @@ The project is pre-release: the docs describe what the code does **now**, plus t
 | Matching rule, weight or threshold | `docs/matching.md` |
 | Output field, file type, write mode, app compatibility learnt | `docs/requirements.md` |
 | Phase done or started | README status table and `docs/requirements.md` phases |
-| Another tool worth knowing about | README "Existing tools" |
+| Another tool worth knowing about | README "Existing tools"; if it writes recipes to a camera, `docs/camera-transfer.md` |
 | A design decision made or changed (with the user) | `docs/decisions.md`: the decision, why, alternatives, what it replaced |
 
 ## Be polite to Fuji X Weekly

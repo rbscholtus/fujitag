@@ -59,6 +59,7 @@ The recipe list and its exports are for your own use: please don't publish them.
 - [Matching](docs/matching.md): which settings are compared and what counts as an exact or partial match.
 - [Decisions](docs/decisions.md): why it works the way it does, and the alternatives considered.
 - [Recipes](docs/recipes.md): how articles are parsed, the recipes.json format and vocabulary.
+- [Transferring recipes to a camera](docs/camera-transfer.md): research for a possible separate tool, with a survey of existing tools and libraries. Not part of fujitag.
 
 ## Status
 
@@ -108,6 +109,8 @@ Other tools work with Fujifilm recipe metadata. fujitag differs mainly in buildi
 | [fuji-recipes](https://www.npmjs.com/package/fuji-recipes) (TypeScript) | Parses recipe settings from a Fujifilm MakerNote | A building block for web apps |
 | Fujifilm X RAW Studio | Shows a shot's full settings | One photo at a time; no recipe names |
 | [Film Recipes](https://pratik2358.github.io/fuji-recipes/) ([pratik2358/fuji-recipes](https://github.com/pratik2358/fuji-recipes); web app) | Writes a recipe to a camera's custom setting (C1–C7) over USB, with previews; you can paste recipes and keep your own | Doesn't look at photos. `fujitag recipes -format pratik` adds your recipe list to it |
+
+Many more tools write recipes to a camera, over USB or Bluetooth: see the [survey](docs/camera-transfer.md#tools-and-libraries).
 
 ## Credits
 

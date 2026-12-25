@@ -219,6 +219,8 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 
 **Considered.** Pasting JSON into DevTools' Application tab (replaces the user's own recipes too, and is fiddlier); a bookmarklet (too long for a bookmark); asking pratik for a bulk import or an import file (nicer, possible later; the snippet works now); writing the X-Trans IV values unadapted (they'd look too blue on X-Trans V, the cameras the app mostly serves); adapting the text export too (it's also a record of the published recipe).
 
+**See also.** [camera-transfer.md](camera-transfer.md): how recipes get onto a camera, and the other tools that do it.
+
 **Replaces.** Nothing; adds to D20.
 
 ### D22. The pratik export has the recipes that work on X-Trans V (2026-12-25)
