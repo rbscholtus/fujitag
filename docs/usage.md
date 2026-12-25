@@ -255,7 +255,21 @@ fujitag tag -dry-run -from-json photos.json                # tags saved with exi
 | `-threshold` | `2` | highest score that still counts as a partial match |
 | `-gap` | `1` | how far the next best recipe must be behind for a partial match |
 
-The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's lines in the description, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed; `DSCF0001.xmp → DSCF0001.RAF.xmp:` means the sidecar is renamed). A summary goes to standard error.
+The CSV has one row per shot (`DSCF0001.JPG + .RAF` for a pair): `file`, `camera`, `film_simulation`, `result` (`exact`, `partial`, `none`), `recipe`, `variant`, `score`, `title`, `description` (fujitag's lines in the description, joined with ` / `), `note`, `settings` and `changes`. The note says when a photo was taken in HDR mode, when the recipe was adapted for X-Trans V or doesn't specify every setting the camera has, or which recipe a photo is close to apart from its film simulation (a C slot used with another film simulation). Notes are never written to photos. `changes` lists, per file, the fields that would change (`DSCF0001.JPG: Description Caption-Abstract fujitag(8)`; `-Title` means removed; `DSCF0001.xmp → DSCF0001.RAF.xmp:` means the sidecar is renamed). A locked file is listed as `locked, skipped`. In a dry run, a summary goes to standard error.
+
+After writing, fujitag lists every file it changed, then a summary (on standard error when the CSV goes to standard output):
+
+```
+updated DSCF0031.JPG
+created DSCF0031.RAF.xmp
+renamed DSCF0032.xmp → DSCF0032.RAF.xmp
+deleted DSCF0032.JPG.xmp
+1 exact, 1 partial, 0 without recipe; files: 1 updated, 1 created, 1 renamed, 1 deleted
+```
+
+A file that can't be written is reported on standard error with ExifTool's reason (`failed  DSCF0033.JPG: ...`). The other files are still written, and fujitag ends with an error.
+
+Files locked in macOS are skipped, with a message (`DSCF0939.JPG: locked, skipped`), and don't count as an error. A photo is locked by *Locked* in Finder's Info window; one you protected in the camera is probably locked too once it's copied from the card. fujitag never unlocks a file. To have it tagged, unlock it in Finder or with `chflags nouchg DSCF0939.JPG`, and run fujitag again. A locked RAF doesn't matter: only its sidecar is written.
 
 ## fujitag version
 

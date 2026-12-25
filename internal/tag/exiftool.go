@@ -24,6 +24,27 @@ type Target struct {
 	// it's written: the shared DSCF1234.xmp of earlier versions moves to
 	// DSCF1234.RAF.xmp. ExifTool never renames over an existing file.
 	Rename string
+	// Locked: macOS doesn't let the file be changed, so it's skipped.
+	Locked bool
+}
+
+// Action is what Apply did to a file.
+type Action string
+
+// Actions.
+const (
+	Updated Action = "updated"
+	Created Action = "created"
+	Renamed Action = "renamed"
+	Deleted Action = "deleted"
+	Failed  Action = "failed" // the file is as it was; Result.Err says why
+)
+
+// Result is what happened to one target.
+type Result struct {
+	Target Target
+	Action Action
+	Err    error
 }
 
 // WriteConfig saves the ExifTool config in dir and returns its path.
@@ -71,47 +92,98 @@ func escape(v string) string {
 	return strings.ReplaceAll(v, "\n", `\n`)
 }
 
-// Apply writes all targets with one ExifTool run. It returns ExifTool's
-// output, which reports what it updated.
-func Apply(ctx context.Context, exiftool, configPath string, targets []Target, backup bool) (string, error) {
-	if len(targets) == 0 {
-		return "", nil
-	}
-	var deletes []string
+// Apply writes all targets with one ExifTool run, and returns what happened to
+// each, in the same order. A file that can't be written doesn't stop the
+// others. The error is for when nothing could be written, or the run was
+// interrupted.
+func Apply(ctx context.Context, exiftool, configPath string, targets []Target, backup bool) ([]Result, error) {
+	results := make([]Result, len(targets))
 	var argfile bytes.Buffer
-	for _, t := range targets {
+	for i, t := range targets {
 		if err := Safe(t); err != nil {
-			return "", err
+			return nil, err
 		}
+		results[i] = Result{Target: t, Action: Updated}
 		if t.Delete {
-			deletes = append(deletes, t.Path)
+			results[i].Action = Deleted
 			continue
 		}
-		for _, a := range t.Args(backup) {
+		if t.Rename != "" {
+			results[i].Action = Renamed
+		} else if _, err := os.Lstat(t.Path); errors.Is(err, os.ErrNotExist) {
+			results[i].Action = Created
+		}
+		// After each file, ExifTool prints a marker with its number: with the
+		// status to standard output, and after any messages to standard error.
+		args := append([]string{"-echo3", marker(i) + "${status}", "-echo4", marker(i)}, t.Args(backup)...)
+		for _, a := range args {
 			if strings.ContainsAny(a, "\n\r") {
-				return "", fmt.Errorf("argument with a line break for %s", t.Path)
+				return nil, fmt.Errorf("argument with a line break for %s", t.Path)
 			}
 			argfile.WriteString(a + "\n")
 		}
 	}
-	var msg string
 	if argfile.Len() > 0 {
 		cmd := exec.CommandContext(ctx, exiftool, "-config", configPath, "-@", "-")
 		cmd.Stdin = &argfile
 		var out, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &stderr
 		err := cmd.Run()
-		msg = strings.TrimSpace(out.String() + "\n" + stderr.String())
-		if err != nil {
-			return msg, fmt.Errorf("exiftool: %w", err)
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			return nil, fmt.Errorf("exiftool: %w", err)
+		}
+		readResults(results, out.String(), stderr.String(), err)
+		if ctx.Err() != nil {
+			return results, fmt.Errorf("exiftool: %w", ctx.Err())
 		}
 	}
-	for _, p := range deletes {
-		if err := os.Remove(p); err != nil {
-			return msg, fmt.Errorf("delete empty sidecar: %w", err)
+	for i, r := range results {
+		if r.Action != Deleted {
+			continue
+		}
+		if err := os.Remove(r.Target.Path); err != nil {
+			results[i].Action, results[i].Err = Failed, err
 		}
 	}
-	return msg, nil
+	return results, nil
+}
+
+// marker is the text ExifTool prints after target i.
+func marker(i int) string { return fmt.Sprintf("{fujitag %d}", i) }
+
+// readResults marks the targets ExifTool couldn't write as failed, with its
+// messages. A target without a marker wasn't reached: runErr says why.
+func readResults(results []Result, out, stderr string, runErr error) {
+	status := map[string]string{}
+	for line := range strings.Lines(out) {
+		if m, st, ok := strings.Cut(strings.TrimSpace(line), "}"); ok {
+			status[m+"}"] = st
+		}
+	}
+	for i := range results {
+		r := &results[i]
+		if r.Target.Delete {
+			continue
+		}
+		msg, rest, found := strings.Cut(stderr, marker(i))
+		if found {
+			stderr = rest
+		}
+		msg = strings.Join(strings.Fields(msg), " ")
+		st, done := status[marker(i)]
+		switch {
+		case done && st == "0":
+			continue
+		case msg != "":
+			r.Err = errors.New(msg)
+		case runErr != nil:
+			r.Err = fmt.Errorf("exiftool: %w", runErr)
+		default:
+			r.Err = errors.New("exiftool didn't report a result")
+		}
+		r.Action = Failed
+	}
 }
 
 // housekeeping are XMP tags that say nothing about the photo: a sidecar

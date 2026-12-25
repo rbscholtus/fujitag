@@ -118,19 +118,60 @@ func cmdTag(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		}
 	}
 	summary := fmt.Sprintf("%d exact, %d partial, %d without recipe", counts[match.Exact], counts[match.Partial], counts[match.None])
+	found := len(targets)
+	targets = slices.DeleteFunc(targets, func(t tag.Target) bool { return t.Locked })
+	locked := found - len(targets)
 	if f.dryRun {
+		if locked > 0 {
+			summary += fmt.Sprintf("; %d locked, skipped", locked)
+		}
 		fmt.Fprintf(stderr, "%s; %d files would change (dry run)\n", summary, len(targets))
 		return nil
 	}
-	msg, err := tag.Apply(ctx, f.exiftool, cfgPath, targets, f.backup)
-	if msg != "" && err != nil {
-		fmt.Fprintln(stderr, msg)
+	results, err := tag.Apply(ctx, f.exiftool, cfgPath, targets, f.backup)
+	status := stdout
+	if f.out == "-" { // standard output is the CSV
+		status = stderr
 	}
+	failed := report(results, summary, locked, status, stderr)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "%s; %d files changed\n", summary, len(targets))
+	if failed > 0 {
+		return fmt.Errorf("tag: %d of %d files couldn't be changed (see above)", failed, len(targets))
+	}
 	return nil
+}
+
+// report prints what happened to each file and a summary, and returns how many
+// files failed.
+func report(results []tag.Result, summary string, locked int, status, stderr io.Writer) int {
+	n := map[tag.Action]int{}
+	for _, r := range results {
+		n[r.Action]++
+		switch r.Action {
+		case tag.Failed:
+			fmt.Fprintf(stderr, "failed  %s: %v\n", r.Target.Path, r.Err)
+		case tag.Renamed:
+			fmt.Fprintf(status, "renamed %s → %s\n", r.Target.Path, r.Target.Rename)
+		case tag.Updated, tag.Created, tag.Deleted:
+			fmt.Fprintf(status, "%s %s\n", r.Action, r.Target.Path)
+		}
+	}
+	var parts []string
+	for _, a := range []tag.Action{tag.Updated, tag.Created, tag.Renamed, tag.Deleted, tag.Failed} {
+		if n[a] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n[a], a))
+		}
+	}
+	if locked > 0 {
+		parts = append(parts, fmt.Sprintf("%d locked, skipped", locked))
+	}
+	if len(parts) == 0 {
+		parts = []string{"nothing to change"}
+	}
+	fmt.Fprintf(status, "%s; files: %s\n", summary, strings.Join(parts, ", "))
+	return n[tag.Failed]
 }
 
 // checkExifTool explains how to get ExifTool if it isn't there.
@@ -339,6 +380,11 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 			fmt.Fprintf(stderr, "%s: not moved, because %s exists: merge or remove it by hand (Apple Photos won't import the pair while it's there)\n",
 				shared, existingSidecar(s.raf, byPath))
 		}
+		for i := range ts {
+			if ts[i].Locked = tag.Locked(ts[i].Path); ts[i].Locked {
+				fmt.Fprintf(stderr, "%s: locked, skipped\n", ts[i].Path)
+			}
+		}
 		targets = append(targets, ts...)
 
 		r := row{file: src, camera: sh.Model, sim: first(sh.FilmSimulation), result: string(res.Kind),
@@ -360,6 +406,10 @@ func plan(m *match.Matcher, objs []map[string]any, opt tag.Options, mode string,
 func changesText(ts []tag.Target) string {
 	parts := make([]string, 0, len(ts))
 	for _, t := range ts {
+		if t.Locked {
+			parts = append(parts, filepath.Base(t.Path)+": locked, skipped")
+			continue
+		}
 		if t.Delete {
 			parts = append(parts, filepath.Base(t.Path)+": delete (empty)")
 			continue

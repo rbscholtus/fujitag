@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -210,5 +211,31 @@ func TestPlanTargets(t *testing.T) {
 	rafOnly := gold(filepath.Join(dir, "DSCF0003.RAF"))
 	if got := run(writeBoth, rafOnly); value(got["DSCF0003.RAF.xmp"], "XMP-fujitag:Recipe") != "Kodak Gold 200" {
 		t.Errorf("RAF-only: %v", got)
+	}
+}
+
+func TestReport(t *testing.T) {
+	var out, errOut bytes.Buffer
+	failed := report([]tag.Result{
+		{Target: tag.Target{Path: "a/DSCF0001.JPG"}, Action: tag.Updated},
+		{Target: tag.Target{Path: "a/DSCF0001.RAF.xmp"}, Action: tag.Created},
+		{Target: tag.Target{Path: "a/DSCF0002.xmp", Rename: "DSCF0002.RAF.xmp"}, Action: tag.Renamed},
+		{Target: tag.Target{Path: "a/DSCF0003.JPG"}, Action: tag.Failed, Err: errors.New("disk full")},
+	}, "3 exact", 1, &out, &errOut)
+	want := `updated a/DSCF0001.JPG
+created a/DSCF0001.RAF.xmp
+renamed a/DSCF0002.xmp → DSCF0002.RAF.xmp
+3 exact; files: 1 updated, 1 created, 1 renamed, 1 failed, 1 locked, skipped
+`
+	if out.String() != want || failed != 1 {
+		t.Errorf("failed %d, output:\n%s", failed, out.String())
+	}
+	if errOut.String() != "failed  a/DSCF0003.JPG: disk full\n" {
+		t.Errorf("errors %q", errOut.String())
+	}
+	out.Reset()
+	report(nil, "3 exact", 0, &out, &errOut)
+	if out.String() != "3 exact; files: nothing to change\n" {
+		t.Errorf("no changes: %q", out.String())
 	}
 }

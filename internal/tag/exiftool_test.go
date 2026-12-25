@@ -2,21 +2,23 @@ package tag
 
 import (
 	"context"
+	"errors"
 	"image"
 	"image/jpeg"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rbscholtus/fujitag/internal/photo"
 )
 
-// TestExifToolRoundTrip writes with the real ExifTool, reads back, and checks
-// that a second run changes nothing. Skipped when ExifTool isn't installed, except
-// in CI, where that means the workflow is broken.
-func TestExifToolRoundTrip(t *testing.T) {
+// lookExifTool finds ExifTool. The test is skipped when it isn't installed,
+// except in CI, where that means the workflow is broken.
+func lookExifTool(t *testing.T) string {
+	t.Helper()
 	et, err := exec.LookPath("exiftool")
 	if err != nil {
 		if os.Getenv("CI") != "" {
@@ -24,6 +26,13 @@ func TestExifToolRoundTrip(t *testing.T) {
 		}
 		t.Skip("exiftool not installed")
 	}
+	return et
+}
+
+// TestExifToolRoundTrip writes with the real ExifTool, reads back, and checks
+// that a second run changes nothing.
+func TestExifToolRoundTrip(t *testing.T) {
+	et := lookExifTool(t)
 	dir := t.TempDir()
 	img := filepath.Join(dir, "DSCF0001.JPG")
 	f, err := os.Create(img)
@@ -49,8 +58,14 @@ func TestExifToolRoundTrip(t *testing.T) {
 	}
 	apply := func(ts ...Target) {
 		t.Helper()
-		if msg, err := Apply(ctx, et, cfg, ts, false); err != nil {
-			t.Fatalf("apply: %v\n%s", err, msg)
+		rs, err := Apply(ctx, et, cfg, ts, false)
+		if err != nil {
+			t.Fatalf("apply: %v", err)
+		}
+		for _, r := range rs {
+			if r.Err != nil {
+				t.Fatalf("apply %s: %v", r.Target.Path, r.Err)
+			}
 		}
 	}
 
@@ -129,15 +144,62 @@ func TestExifToolRoundTrip(t *testing.T) {
 	if err != nil || len(objs) != 1 || objs[0]["XMP-xmp:Rating"] != 3.0 || len(ReadFields(objs[0]).Fujitag) != 0 {
 		t.Errorf("moved sidecar: %v %v", objs, err)
 	}
+}
 
-	// ExifTool never renames over an existing file.
-	if err := os.WriteFile(shared, []byte("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>"), 0o600); err != nil {
+// One file that can't be written doesn't stop the others, and is the only one
+// reported as failed. The failure here: ExifTool never renames over an
+// existing file.
+func TestApplyReportsPerFile(t *testing.T) {
+	et := lookExifTool(t)
+	dir := t.TempDir()
+	cfg, err := WriteConfig(dir)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply(ctx, et, cfg, []Target{{Path: shared, Kind: Sidecar, Rename: filepath.Base(side)}}, false); err == nil {
-		t.Error("renamed over an existing sidecar")
+	file := func(name string) string { return filepath.Join(dir, name) }
+	const existing = "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>"
+	for _, n := range []string{"DSCF0001.JPG", "DSCF0001.xmp", "DSCF0001.JPG.xmp", "DSCF0002.xmp"} {
+		if err := os.WriteFile(file(n), []byte(existing), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if objs, _ := photo.ReadExifTool(ctx, et, cfg, ReadTags, []string{side}); len(objs) != 1 || objs[0]["XMP-xmp:Rating"] != 3.0 {
-		t.Errorf("existing sidecar changed: %v", objs)
+	date := []Change{{Tag: "XMP-xmp:MetadataDate", Values: []string{"2026:12:25 12:00:00"}}}
+	rs, err := Apply(context.Background(), et, cfg, []Target{
+		{Path: file("DSCF0002.xmp"), Kind: Sidecar, Changes: date},
+		{Path: file("DSCF0001.xmp"), Kind: Sidecar, Rename: "DSCF0001.JPG.xmp"},
+		{Path: file("DSCF0003.xmp"), Kind: Sidecar, Changes: date},
+	}, false)
+	if err != nil || len(rs) != 3 {
+		t.Fatalf("apply: %v %v", rs, err)
+	}
+	if rs[0].Action != Updated || rs[1].Action != Failed || rs[2].Action != Created {
+		t.Errorf("actions %s %s %s", rs[0].Action, rs[1].Action, rs[2].Action)
+	}
+	if rs[1].Err == nil || !strings.Contains(rs[1].Err.Error(), "already exists") || strings.Contains(rs[1].Err.Error(), "{fujitag") {
+		t.Errorf("error %v", rs[1].Err)
+	}
+	if got, err := os.ReadFile(file("DSCF0001.JPG.xmp")); err != nil || string(got) != existing {
+		t.Errorf("existing sidecar changed: %q %v", got, err)
+	}
+}
+
+// An interrupted run: the files ExifTool didn't get to are failed.
+func TestReadResults(t *testing.T) {
+	rs := []Result{
+		{Target: Target{Path: "a.JPG"}, Action: Updated},
+		{Target: Target{Path: "b.xmp", Delete: true}, Action: Deleted},
+		{Target: Target{Path: "c.JPG"}, Action: Updated},
+		{Target: Target{Path: "d.JPG"}, Action: Updated},
+	}
+	readResults(rs, "    1 image files updated\n{fujitag 0}0\n    0 image files updated\n{fujitag 2}1\n",
+		"Warning: odd\n{fujitag 0}\nError: disk full - c.JPG\n{fujitag 2}\n", errors.New("killed"))
+	if rs[0].Err != nil || rs[0].Action != Updated || rs[1].Action != Deleted {
+		t.Errorf("succeeded: %+v", rs[:2])
+	}
+	if rs[2].Action != Failed || rs[2].Err == nil || rs[2].Err.Error() != "Error: disk full - c.JPG" {
+		t.Errorf("failed: %+v", rs[2])
+	}
+	if rs[3].Action != Failed || rs[3].Err == nil || !strings.Contains(rs[3].Err.Error(), "killed") {
+		t.Errorf("not reached: %+v", rs[3])
 	}
 }

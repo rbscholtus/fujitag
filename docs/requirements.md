@@ -105,7 +105,8 @@ Where (in the file or in a sidecar) and which field (Title, Description, Keyword
 
 - R12. `-dry-run` changes nothing and writes a CSV: file, film simulation, best recipe, score, the description that would be written, notes, the settings, and which fields of which files would change. The same CSV can be written during a real run with `-out`.
 - R13. Re-running is safe and quick: files whose fields already have the right values are skipped.
-- R14. ExifTool runs once to read and once to write (an argument file), not once per photo.
+- R14. ExifTool runs once to read and once to write (an argument file), not once per photo. It reports the result per file: one file that can't be written doesn't stop the others.
+- R17. Files locked in macOS are skipped with a message, never unlocked.
 - R15. Works offline after the one-time scrape; only `fujitag scrape` uses the network.
 - R16. The recipe list is personal: scraped pages and `recipes.json` stay on the user's machine, in `~/.fujitag`, and are never committed or published.
 
