@@ -192,7 +192,7 @@ Alternatives follow the first value in brackets, `(or ...)`. One block can be pa
 1. Open https://pratik2358.github.io/fuji-recipes/ in Chrome (or another desktop browser).
 2. Open the console: View → Developer → JavaScript Console (⌥⌘J).
 3. Paste the contents of `film-recipes.js` and press Enter. The first time, Chrome asks you to type `allow pasting` and paste again.
-4. The page reloads with the recipes under **My recipes**; search for `fujitag` to see only them.
+4. The page reloads with the recipes under **My recipes**.
 
 What the import does with recipes that are already there:
 
@@ -218,7 +218,7 @@ Left out are X-Trans IV recipes with Classic Chrome, Classic Negative, Eterna or
 
 The app holds one value per setting, so each setting gets the recipe's first value; alternatives and D-Range Priority are named in the recipe's description. The app's credit line links to the article. Because the app writes to X-Trans V cameras too, an X-Trans IV variant gets the X-Trans V adaptation that matching uses (Color Chrome FX Blue one step lower for Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass when the recipe has no X-Trans V version; see [matching.md](matching.md)), and its description says so. CSV and text are written as published.
 
-After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line), its description and its tags, all of which its search finds. The tags come right after `color` or `bw`, so the card shows them, and the app's Daylight, Indoor, Night, Portrait and Vintage filters find the recipes with those tags; the `fujitag` tag comes last. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author, description or tags.
+After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line), its description and its tags, all of which its search finds. The tags come right after `color` or `bw`, so the card shows them, and the app's Daylight, Indoor, Night, Portrait and Vintage filters find the recipes with those tags. There is no `fujitag` tag: **My recipes** shows the imports. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author, description or tags.
 
 Other tools that write recipes to a camera are compared in [camera-transfer.md](camera-transfer.md#tools-and-libraries).
 

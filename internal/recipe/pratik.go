@@ -107,13 +107,13 @@ func (e Export) Pratik() (PratikRecipe, error) {
 	}
 	p.Film = film
 	// The app's cards show the first three tags after "color" (but count
-	// "bw"), so the mood tags come first and "fujitag", for finding all
-	// imports by search, last.
+	// "bw"). There is no "fujitag" tag: My recipes shows the imports, and a
+	// tag on every recipe would only add a filter button that does the same.
 	p.Tags = []string{"color"}
 	if isMonochrome(first(s.FilmSimulation)) {
 		p.Tags[0] = "bw"
 	}
-	p.Tags = append(append(p.Tags, e.Variant.Tags...), "fujitag")
+	p.Tags = append(p.Tags, e.Variant.Tags...)
 	if r := first(s.GrainRoughness); r != "" && r != "Off" {
 		size := first(s.GrainSize)
 		if size == "" {

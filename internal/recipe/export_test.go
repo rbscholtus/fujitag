@@ -53,7 +53,7 @@ func TestPratik(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := PratikRecipe{
-		ID: "fujitag-kodak-gold-200", Name: "Kodak Gold 200", Tags: []string{"color", "fujitag"},
+		ID: "fujitag-kodak-gold-200", Name: "Kodak Gold 200", Tags: []string{"color"},
 		Site: "Fuji X Weekly", URL: v.URL, Film: "classic-chrome", Grain: "strong-small",
 		ColorChrome: "weak", ColorChromeBlue: "off", SmoothSkin: "off", WB: "daylight", Kelvin: 5500,
 		WBRed: 4, WBBlue: -5, DR: "400", Highlight: -1.5, Shadow: 0.5, Color: 3, Sharpness: -2, NR: -4, Clarity: -2,
@@ -187,18 +187,18 @@ func TestPratikDescribed(t *testing.T) {
 	}
 }
 
-// Mood tags come right after color/bw, so the app's cards show them;
-// "fujitag" goes last.
+// Mood tags come right after color/bw, so the app's cards show them; there
+// is no "fujitag" tag.
 func TestPratikTags(t *testing.T) {
 	v := &Variant{Tags: []string{"warm", "daylight"}}
 	v.FilmSimulation = []string{"Classic Chrome"}
 	r := &Recipe{Name: "R", Variants: []*Variant{v}}
 	p, err := Export{Recipe: r, Variant: v, Name: "R"}.Pratik()
-	if err != nil || !slices.Equal(p.Tags, []string{"color", "warm", "daylight", "fujitag"}) {
+	if err != nil || !slices.Equal(p.Tags, []string{"color", "warm", "daylight"}) {
 		t.Errorf("tags %q, err %v", p.Tags, err)
 	}
 	v.FilmSimulation, v.Tags = []string{"Acros"}, nil
-	if p, _ := (Export{Recipe: r, Variant: v, Name: "R"}).Pratik(); !slices.Equal(p.Tags, []string{"bw", "fujitag"}) {
+	if p, _ := (Export{Recipe: r, Variant: v, Name: "R"}).Pratik(); !slices.Equal(p.Tags, []string{"bw"}) {
 		t.Errorf("untagged: %q", p.Tags)
 	}
 }

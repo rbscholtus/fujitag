@@ -125,7 +125,7 @@ func TestDescribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(js.String(), `"by":"Ann"`) || !strings.Contains(js.String(), `Warm \"golden\" light \u003c/script\u003e`) ||
-		!strings.Contains(js.String(), `"tags":["color","daylight","warm","fujitag"]`) {
+		!strings.Contains(js.String(), `"tags":["color","daylight","warm"]`) {
 		t.Errorf("export lacks the details:\n%s", js.String())
 	}
 	if !strings.Contains(errOut.String(), "1 of these 2 recipes") {
