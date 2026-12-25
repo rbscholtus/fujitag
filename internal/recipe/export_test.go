@@ -186,3 +186,31 @@ func TestPratikDescribed(t *testing.T) {
 		t.Errorf("without notes: %q, err %v", p.Description, err)
 	}
 }
+
+// Mood tags come right after color/bw, so the app's cards show them;
+// "fujitag" goes last.
+func TestPratikTags(t *testing.T) {
+	v := &Variant{Tags: []string{"warm", "daylight"}}
+	v.FilmSimulation = []string{"Classic Chrome"}
+	r := &Recipe{Name: "R", Variants: []*Variant{v}}
+	p, err := Export{Recipe: r, Variant: v, Name: "R"}.Pratik()
+	if err != nil || !slices.Equal(p.Tags, []string{"color", "warm", "daylight", "fujitag"}) {
+		t.Errorf("tags %q, err %v", p.Tags, err)
+	}
+	v.FilmSimulation, v.Tags = []string{"Acros"}, nil
+	if p, _ := (Export{Recipe: r, Variant: v, Name: "R"}).Pratik(); !slices.Equal(p.Tags, []string{"bw", "fujitag"}) {
+		t.Errorf("untagged: %q", p.Tags)
+	}
+}
+
+func TestTagVocabulary(t *testing.T) {
+	// The words of the Film Recipes app's filter chips.
+	for _, chip := range []string{"daylight", "indoor", "night", "portrait", "vintage"} {
+		if !IsTag(chip) {
+			t.Errorf("chip %q not in Tags", chip)
+		}
+	}
+	if len(TagNames()) != 16 || IsTag("Warm") || IsTag("bw") {
+		t.Errorf("tags: %q", TagNames())
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rbscholtus/fujitag/internal/recipe"
 	"github.com/rbscholtus/fujitag/internal/scrape"
 )
 
@@ -72,7 +73,7 @@ func detailJSON(t *testing.T, list ...scrape.Detail) string {
 
 func TestDescribe(t *testing.T) {
 	dir, scraped := scrapedHome(t)
-	if !strings.Contains(scraped, "2 recipes have no author and description yet") || !strings.Contains(scraped, " describe ") {
+	if !strings.Contains(scraped, "2 recipes have no author, description or tags yet") || !strings.Contains(scraped, " describe ") {
 		t.Errorf("scrape doesn't suggest describing:\n%s", scraped)
 	}
 	out, err := describe(t, "", "-limit", "1")
@@ -80,11 +81,16 @@ func TestDescribe(t *testing.T) {
 		!strings.Contains(out, "describe -limit 1 -import FILE") {
 		t.Errorf("batch: %v\n%s", err, out)
 	}
+	for _, tag := range recipe.Tags {
+		if !strings.Contains(out, "   - "+tag.Name+": "+tag.Meaning+"\n") {
+			t.Errorf("instructions lack tag %q", tag.Name)
+		}
+	}
 
 	// A wrong answer changes nothing.
 	path := filepath.Join(dir, recipesFile)
 	before, _ := os.ReadFile(path)
-	gold := scrape.Detail{URL: testArticle, Name: "Kodak Gold 200", Author: "Ann", Description: `Warm "golden" light </script>`}
+	gold := scrape.Detail{URL: testArticle, Name: "Kodak Gold 200", Author: "Ann", Description: `Warm "golden" light </script>`, Tags: []string{"Daylight", "warm"}}
 	if _, err := describe(t, detailJSON(t, gold, scrape.Detail{URL: "x"}), "-import", "-"); err == nil {
 		t.Error("want an error for an unknown recipe")
 	}
@@ -118,7 +124,8 @@ func TestDescribe(t *testing.T) {
 	if err := run(context.Background(), []string{"recipes", "-format", "pratik"}, &js, &errOut); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(js.String(), `"by":"Ann"`) || !strings.Contains(js.String(), `Warm \"golden\" light \u003c/script\u003e`) {
+	if !strings.Contains(js.String(), `"by":"Ann"`) || !strings.Contains(js.String(), `Warm \"golden\" light \u003c/script\u003e`) ||
+		!strings.Contains(js.String(), `"tags":["color","daylight","warm","fujitag"]`) {
 		t.Errorf("export lacks the details:\n%s", js.String())
 	}
 	if !strings.Contains(errOut.String(), "1 of these 2 recipes") {
@@ -126,7 +133,7 @@ func TestDescribe(t *testing.T) {
 	}
 
 	// All described: nothing left, and scrape no longer asks.
-	soft := scrape.Detail{URL: testOther, Name: "Soft Light", Author: "Bo", Description: "Soft."}
+	soft := scrape.Detail{URL: testOther, Name: "Soft Light", Author: "Bo", Description: "Soft.", Tags: []string{"soft"}}
 	if _, err := describe(t, detailJSON(t, soft), "-import", "-"); err != nil {
 		t.Fatal(err)
 	}

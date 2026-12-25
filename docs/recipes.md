@@ -115,7 +115,8 @@ Lines it recognises but can't read end up in the recipe's `unparsed` list and in
       "url": "https://fujixweekly.com/2023/10/24/kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe/",
       "name": "Kodak Gold 200",
       "author": "Ritchie Roesch",
-      "description": "Warm, golden colours with a nostalgic feel, best in sunny daylight."
+      "description": "Warm, golden colours with a nostalgic feel, best in sunny daylight.",
+      "tags": ["daylight", "warm", "vintage"]
     }
   ]
 }
@@ -123,7 +124,7 @@ Lines it recognises but can't read end up in the recipe's `unparsed` list and in
 
 A recipe has one or more variants (see Sensors and variants above); each variant has its own full settings. Every setting is a list of accepted values; a missing setting isn't compared.
 
-`details` holds what your AI agent added with `fujitag describe`; it is left out when there is nothing yet. An entry belongs to a recipe name in one article (`url` and `name`, compared like recipe names above), so versions for different sensors in the same article share it. Scraping builds `recipes` again but copies `details` as it is, including entries of recipes that aren't in the list at the moment. When a recipe is renamed (`extra-urls.txt`), its entry still applies if the article has one recipe and one entry.
+`details` holds what your AI agent added with `fujitag describe`; it is left out when there is nothing yet. `tags` are 1 to 4 words from a fixed list, most fitting first (see [usage.md](usage.md#fujitag-describe)); entries from before tags existed have none. An entry belongs to a recipe name in one article (`url` and `name`, compared like recipe names above), so versions for different sensors in the same article share it. Scraping builds `recipes` again but copies `details` as it is, including entries of recipes that aren't in the list at the moment. When a recipe is renamed (`extra-urls.txt`), its entry still applies if the article has one recipe and one entry.
 
 ## Vocabulary
 

@@ -261,3 +261,14 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 **Considered.** The agent editing `recipes.json` itself (less code, but a mistake could change settings or break the file); a separate details file (another file to keep, and a scrape needed afterwards); fujitag calling an AI service (needs an API key, and a dependency for an optional extra); keeping all of fujitag's notes after the description (longer cards) or none (hides that a recipe was adapted). CSV and text exports don't have the author and description; they can be added when wanted.
 
 **Replaces.** For described recipes, D21's description of only fujitag's notes. The app's author was empty.
+
+### D26. Tags from a fixed list, chosen by the AI agent (2026-12-25)
+
+**Decision.** `fujitag describe` also asks the agent for 1 to 4 tags per recipe (it asks for 2 to 4), most fitting first, from a fixed list of 16 (`recipe.Tags`): light `daylight`, `overcast`, `sunset`, `indoor`, `night`; subject `portrait`, `landscape`, `street`, `everyday`; look `warm`, `cool`, `vivid`, `soft`, `contrast`, `vintage`, `cinematic`. They are stored with the author and description in `details`. An import rejects other words. Recipes described before tags existed are listed again, and an entry with only tags keeps their author and description. The pratik export writes the app's tags as `color`/`bw`, then these, then `fujitag`.
+
+**Why.** Film Recipes finds recipes by tag: its Daylight, Indoor, Night, Portrait and Vintage filters match a tag exactly, search covers tags, and a card shows the first three after `color`. Fuji X Weekly's own WordPress tags are search terms (film simulation, camera, brand) and say nothing about mood; when a recipe suits is in the article text, which the agent already reads for the description. A fixed list keeps the filters and search consistent: the five filter words are spelled as in the app, the others are words the app's own recipes use, plus `landscape`. `fujitag` moved to the end because it only helps search and took a card slot.
+
+**Considered.** Deriving tags from the settings (low Kelvin → indoor, red shift → warm: can't tell portrait from landscape, and guesses mood wrong); free tags from the agent (inconsistent words, no filter matches); decade tags such as `seventies` (`vintage` covers them); `neutral`, `pastel`, `architecture` from the app's recipes (rare; `soft` covers pastel).
+
+**Replaces.** The pratik export's tags `color`/`bw` and `fujitag` only.
+

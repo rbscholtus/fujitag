@@ -28,7 +28,7 @@ Builds a list of Fujifilm film simulation recipes, recognises which one each of 
 
 `fujitag scrape` reads the X-Trans V and X-Trans IV recipe articles on Fuji X Weekly, slowly and with every page saved, and turns them into one list with every setting. Versions of a recipe for different sensors are kept as variants of that recipe. A report shows what to check, and you can add articles, skip articles and correct names.
 
-`fujitag describe` (optional) lets your own AI agent, such as Claude Code or Codex, add each recipe's author and a short description of its look from the saved articles.
+`fujitag describe` (optional) lets your own AI agent, such as Claude Code or Codex, add each recipe's author, a short description of its look and tags such as `night` or `portrait` from the saved articles.
 
 ### Recognise and tag photos
 
@@ -70,7 +70,7 @@ Pre-release.
 | A | `fujitag scrape`: recipes.json + report from Fuji X Weekly | done |
 | B | Settings decoder, matcher, dry-run CSV | done |
 | C | Writing title, description, keywords and fujitag fields; RAF sidecars; cleanup | done |
-| Recipes | `fujitag recipes`: export as CSV, text and for Film Recipes; `fujitag describe`: authors and descriptions from your AI agent | done |
+| Recipes | `fujitag recipes`: export as CSV, text and for Film Recipes; `fujitag describe`: authors, descriptions and tags from your AI agent | done |
 | Test | 1–2 weeks of real shooting, checked in Apple Photos, FastRawViewer and Finder; docs reviewed. Done with release candidates (`v0.1.0-rc.N`) | in progress, since 2026-12-16 |
 | Release | `v0.1.0` on GitHub (macOS binaries), announced to get feedback | after testing |
 | D | Apple Photos library updates through `osxphotos` (only needed for photos imported before tagging) | maybe, later |
@@ -91,7 +91,7 @@ fujitag tag -dry-run -out matches.csv ~/Pictures/2026-12-12     # what it would 
 fujitag tag ~/Pictures/2026-12-12                                 # write it
 
 # Use the recipes elsewhere (optional)
-fujitag describe                          # for your AI agent: add authors and descriptions
+fujitag describe                          # for your AI agent: add authors, descriptions and tags
 fujitag recipes -out recipes.csv          # compare all recipes in a spreadsheet
 fujitag recipes -format pratik -out film-recipes.js   # for pratik's Film Recipes app
 ```

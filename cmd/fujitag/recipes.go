@@ -73,12 +73,12 @@ func cmdRecipes(args []string, stdout, stderr io.Writer) error {
 	case formatPratik:
 		without := 0
 		for _, e := range exports {
-			if e.Variant.Description == "" {
+			if e.Variant.Description == "" || len(e.Variant.Tags) == 0 {
 				without++
 			}
 		}
 		if without > 0 {
-			fmt.Fprintf(stderr, "%d of these %d recipes have no author and description; your AI agent can add them: see \"fujitag describe -h\"\n", without, len(exports))
+			fmt.Fprintf(stderr, "%d of these %d recipes have no author, description or tags; your AI agent can add them: see \"fujitag describe -h\"\n", without, len(exports))
 		}
 		return writeOut("recipes", *out, stdout, func(w io.Writer) error { return writePratik(w, exports) })
 	}

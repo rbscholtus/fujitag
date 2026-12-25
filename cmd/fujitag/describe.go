@@ -12,13 +12,14 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/rbscholtus/fujitag/internal/recipe"
 	"github.com/rbscholtus/fujitag/internal/scrape"
 )
 
 const describeHelp = `Usage: fujitag describe [flags]
 
-Lets your AI agent (Claude Code, Codex, ...) add an author and a description to
-each recipe in your recipe list. Without flags it prints instructions for the
+Lets your AI agent (Claude Code, Codex, ...) add an author, a description and
+tags (when a recipe suits, how it looks) to each recipe in your recipe list. Without flags it prints instructions for the
 agent and the next recipes to describe, with their saved article pages; with
 -import it checks the agent's answers and saves them in recipes.json. It makes
 no requests. "fujitag scrape" keeps what was added.
@@ -32,8 +33,9 @@ Examples:
 `
 
 // describeInstructions is for the agent. Arguments: command to read a page,
-// MaxDescription, command to import, command for the next recipes.
-const describeInstructions = `Add an author and a description to each recipe in the list below.
+// MaxDescription, the tag list, command to import, command for the next
+// recipes.
+const describeInstructions = `Add an author, a description and tags to each recipe in the list below.
 
 For each recipe:
 1. Read its article: %s PAGE
@@ -47,10 +49,16 @@ For each recipe:
    sentences from the article. Don't repeat the settings, the author or the
    recipe's name, and don't make up what the article doesn't say.
    An article can have several recipes; describe the one named.
+4. "tags": 2 to 4 words from this list, most fitting first, for the light and
+   subjects the article says the recipe suits and for how it looks. Only
+   words from the list:
+%s
+A recipe in the list that already has an "author" and a "description" needs
+only tags: leave both out of your answer and they are kept.
 
 Write the answers to a file in a temporary folder, as a JSON array, with "url"
 and "name" copied exactly from the list:
-[{"url": "...", "name": "...", "author": "...", "description": "..."}]
+[{"url": "...", "name": "...", "author": "...", "description": "...", "tags": ["...", "..."]}]
 
 Save them with: %s FILE
 If it reports problems, nothing was saved: fix the file and run it again.
@@ -86,9 +94,11 @@ func cmdDescribe(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 
 	type item struct {
-		URL  string `json:"url"`
-		Name string `json:"name"`
-		Page string `json:"page"`
+		URL         string `json:"url"`
+		Name        string `json:"name"`
+		Page        string `json:"page"`
+		Author      string `json:"author,omitempty"`
+		Description string `json:"description,omitempty"`
 	}
 	var items []item
 	missing := 0
@@ -98,14 +108,14 @@ func cmdDescribe(args []string, stdin io.Reader, stdout io.Writer) error {
 			missing++
 			continue
 		}
-		items = append(items, item{URL: d.URL, Name: d.Name, Page: page})
+		items = append(items, item{URL: d.URL, Name: d.Name, Page: page, Author: d.Author, Description: d.Description})
 	}
 	if missing > 0 {
 		fmt.Fprintf(stdout, "%d recipes can't be described because their article page isn't saved; the user can run \"fujitag scrape\" to fetch it.\n\n", missing)
 	}
 	if len(items) == 0 {
 		if missing == 0 {
-			fmt.Fprintln(stdout, "Every recipe has an author and a description: nothing left to do.")
+			fmt.Fprintln(stdout, "Every recipe has an author, a description and tags: nothing left to do.")
 		}
 		return nil
 	}
@@ -118,7 +128,11 @@ func cmdDescribe(args []string, stdin io.Reader, stdout io.Writer) error {
 		return fmt.Errorf("describe: %w", err)
 	}
 	next := describeCommand(fs)
-	fmt.Fprintf(stdout, describeInstructions, selfCommand()+" parse -lines", scrape.MaxDescription, next+" -import", next)
+	var tags strings.Builder
+	for _, t := range recipe.Tags {
+		fmt.Fprintf(&tags, "   - %s: %s\n", t.Name, t.Meaning)
+	}
+	fmt.Fprintf(stdout, describeInstructions, selfCommand()+" parse -lines", scrape.MaxDescription, tags.String(), next+" -import", next)
 	fmt.Fprintf(stdout, "%d of the %d recipes left:\n%s\n", len(items), total, list)
 	return nil
 }
@@ -147,15 +161,15 @@ func importDetails(f *scrape.File, path, recipesPath string, stdin io.Reader, st
 	if err := replaceFile(recipesPath, data); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "saved %d; %d recipes left without author and description\n", len(list), len(f.Undescribed()))
+	fmt.Fprintf(stdout, "saved %d; %d recipes left without author, description or tags\n", len(list), len(f.Undescribed()))
 	return nil
 }
 
 // describeHint is the text scrape ends with when n recipes have no details.
 func describeHint(n int, command string) string {
 	return fmt.Sprintf(`
-%d recipes have no author and description yet. Your AI agent (Claude Code,
-Codex, ...) can add them from the saved articles. Paste this into it:
+%d recipes have no author, description or tags yet. Your AI agent (Claude
+Code, Codex, ...) can add them from the saved articles. Paste this into it:
 
   Run %s and follow its instructions until no recipes are left.
 `, n, command)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -25,10 +26,11 @@ const (
 // the same article share it. Details are kept apart from the recipes in
 // recipes.json, because every scrape builds those again.
 type Detail struct {
-	URL         string `json:"url"`
-	Name        string `json:"name"`
-	Author      string `json:"author"`
-	Description string `json:"description"`
+	URL         string   `json:"url"`
+	Name        string   `json:"name"`
+	Author      string   `json:"author"`
+	Description string   `json:"description"`
+	Tags        []string `json:"tags,omitempty"` // from recipe.Tags, most relevant first
 }
 
 func (d Detail) key() string { return detailKey(d.URL, d.Name) }
@@ -52,7 +54,7 @@ func (f *File) ApplyDetails() {
 			if !ok && len(names[v.URL]) == 1 && len(byURL[v.URL]) == 1 {
 				d = byURL[v.URL][0]
 			}
-			v.Author, v.Description = d.Author, d.Description
+			v.Author, v.Description, v.Tags = d.Author, d.Description, d.Tags
 		}
 	}
 }
@@ -70,15 +72,16 @@ func (f *File) namesByURL() map[string][]string {
 	return names
 }
 
-// Undescribed lists the recipes without details, in order, with only URL and
-// Name set. Call ApplyDetails first.
+// Undescribed lists the recipes without details or without tags, in order,
+// with URL and Name set, and the author and description they already have.
+// Call ApplyDetails first.
 func (f *File) Undescribed() []Detail {
 	var out []Detail
 	seen := map[string]bool{}
 	for _, r := range f.Recipes {
 		for _, v := range r.Variants {
-			d := Detail{URL: v.URL, Name: r.Name}
-			if v.URL == "" || v.Description != "" || seen[d.key()] {
+			d := Detail{URL: v.URL, Name: r.Name, Author: v.Author, Description: v.Description}
+			if v.URL == "" || (v.Description != "" && len(v.Tags) > 0) || seen[d.key()] {
 				continue
 			}
 			seen[d.key()] = true
@@ -95,7 +98,7 @@ func ReadDetails(r io.Reader) ([]Detail, error) {
 	dec.DisallowUnknownFields()
 	var list []Detail
 	if err := dec.Decode(&list); err != nil {
-		return nil, fmt.Errorf("not a JSON array of url, name, author and description: %w", err)
+		return nil, fmt.Errorf("not a JSON array of url, name, author, description and tags: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("there is more text after the JSON array")
@@ -107,10 +110,15 @@ func ReadDetails(r io.Reader) ([]Detail, error) {
 }
 
 // AddDetails checks list and adds it to f.Details, replacing entries for the
-// same recipes. If anything is wrong it changes nothing, and the error names
-// every problem.
+// same recipes. An entry may leave out the author and description of a
+// recipe that has them: they're kept, and only its tags change. If anything
+// is wrong it changes nothing, and the error names every problem.
 func (f *File) AddDetails(list []Detail) error {
 	names := f.namesByURL()
+	have := map[string]Detail{}
+	for _, d := range f.Details {
+		have[d.key()] = d
+	}
 	var errs []error
 	added := map[string]bool{}
 	list = slices.Clone(list)
@@ -130,6 +138,13 @@ func (f *File) AddDetails(list []Detail) error {
 			bad("is in the file twice")
 		}
 		added[d.key()] = true
+		if old, ok := have[d.key()]; ok && d.Author == "" && d.Description == "" {
+			d.Author, d.Description = old.Author, old.Description
+		}
+		var msg string
+		if d.Tags, msg = checkTags(d.Tags); msg != "" {
+			bad("%s", msg)
+		}
 		if msg := checkText("author", d.Author, MaxAuthor); msg != "" {
 			bad("%s", msg)
 		}
@@ -150,6 +165,32 @@ func (f *File) AddDetails(list []Detail) error {
 	slices.SortStableFunc(f.Details, func(a, b Detail) int { return cmp.Compare(a.key(), b.key()) })
 	f.ApplyDetails()
 	return nil
+}
+
+// checkTags returns tags trimmed and in lower case, and what is wrong with
+// them, or "".
+func checkTags(tags []string) ([]string, string) {
+	out := make([]string, 0, len(tags))
+	var unknown []string
+	for _, t := range tags {
+		t = strings.ToLower(strings.TrimSpace(t))
+		switch {
+		case !recipe.IsTag(t):
+			unknown = append(unknown, strconv.Quote(t))
+		case slices.Contains(out, t):
+			return out, fmt.Sprintf("tag %q is there twice", t)
+		}
+		out = append(out, t)
+	}
+	switch {
+	case len(unknown) > 0:
+		return out, fmt.Sprintf("%s not in the tag list (%s)", strings.Join(unknown, ", "), strings.Join(recipe.TagNames(), ", "))
+	case len(out) == 0:
+		return out, "tags is empty: give 2 to 4 from the tag list"
+	case len(out) > recipe.MaxTags:
+		return out, fmt.Sprintf("has %d tags; the most is %d", len(out), recipe.MaxTags)
+	}
+	return out, ""
 }
 
 // checkText says what is wrong with an author or description, or "".

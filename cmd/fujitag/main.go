@@ -32,7 +32,7 @@ Usage: fujitag <command> [flags]
 
 Build the recipe list:
   fujitag scrape [flags]        build recipes.json from Fuji X Weekly
-  fujitag describe [flags]      let your AI agent add an author and description to each recipe
+  fujitag describe [flags]      let your AI agent add an author, description and tags to each recipe
   fujitag parse FILE.html...    show the recipes found in saved article pages
 
 Recognise and tag photos:
@@ -63,7 +63,7 @@ Everything is kept in ~/.fujitag. Two files there are yours to edit:
   skip-urls.txt    articles never to read
 scrape creates them with a few defaults if they don't exist.
 
-Afterwards your AI agent can add an author and a description to each recipe:
+Afterwards your AI agent can add an author, a description and tags to each recipe:
 see "fujitag describe -h". Later scrapes keep them.
 
 Examples:

@@ -73,7 +73,7 @@ What it does:
 3. Fetches each article politely: it checks robots.txt, waits 3 seconds between requests, and keeps every page in `~/.fujitag/cache/`. Later runs read the cache; only the listings are fetched again.
 4. Parses the settings block of each article ("Film Simulation: Classic Chrome", "Highlight: -1.5", ...), works out which sensors each one is for, and merges versions of the same recipe into one recipe with variants. See [recipes.md](recipes.md).
 5. Writes `recipes.json` and `scrape-report.md` in `~/.fujitag`. Authors and descriptions added earlier (see [fujitag describe](#fujitag-describe)) are kept, also with `-limit`; if the existing `recipes.json` can't be read, scrape stops rather than lose them.
-6. If recipes have no author and description yet, ends with a prompt to paste into your AI agent.
+6. If recipes have no author, description or tags yet, ends with a prompt to paste into your AI agent.
 
 Check the report after every scrape. It lists failed articles, articles without a recipe, articles with several recipes (check their names), recipes with several variants (check that they really are the same recipe), setting lines that couldn't be read, recipes with alternatives, recipes missing core settings (older recipes that only lack FX Blue, Clarity or grain size, which older cameras don't have, are counted rather than listed), different recipes with identical settings, the number of recipes per film simulation and per sensor, and a table of all recipes (name, film simulation, sensors, article links).
 
@@ -103,7 +103,7 @@ fujitag parse -lines FILE.html    # the text lines the parser sees
 
 ## fujitag describe
 
-Lets your own AI agent (Claude Code, Codex, ...) add the author of each recipe and a short description of its look, from the saved articles. Optional; the pratik export shows them. Paste this into the agent:
+Lets your own AI agent (Claude Code, Codex, ...) add the author of each recipe, a short description of its look, and tags for when it suits and how it looks, from the saved articles. Optional; the pratik export shows them. Paste this into the agent:
 
 ```
 Run "fujitag describe" and follow its instructions until no recipes are left.
@@ -111,14 +111,36 @@ Run "fujitag describe" and follow its instructions until no recipes are left.
 
 If `fujitag` isn't on your `PATH`, copy the prompt that `fujitag scrape` ends with: it has the full path.
 
-`fujitag describe` prints instructions for the agent and the next 20 recipes without details, each with its saved page. The agent reads the pages with `fujitag parse -lines`, writes its answers to a JSON file and saves them:
+`fujitag describe` prints instructions for the agent and the next 20 recipes without details or without tags, each with its saved page (and the author and description it already has). The agent reads the pages with `fujitag parse -lines`, writes its answers to a JSON file and saves them:
 
 ```sh
 fujitag describe                        # instructions and the next 20 recipes
 fujitag describe -import details.json   # check the answers and save them in recipes.json
 ```
 
-An import is checked first and saved completely or not at all. Every entry needs the `url` and `name` of a recipe in the list, an `author` (at most 80 characters) and a `description` (at most 300), without line breaks. To correct an entry, import it again: it replaces the earlier one. The settings are never changed. fujitag itself makes no requests; your agent does send the article text to its AI provider.
+An import is checked first and saved completely or not at all. Every entry needs the `url` and `name` of a recipe in the list, an `author` (at most 80 characters), a `description` (at most 300), without line breaks, and 1 to 4 `tags` from the list below, most fitting first (case doesn't matter). For a recipe that already has an author and description, an entry with only `tags` keeps them: that is how recipes described before tags existed get theirs, by running `fujitag describe` again.
+
+The tags (`recipe.Tags`; see [decisions.md](decisions.md) D26). `daylight`, `indoor`, `night`, `portrait` and `vintage` are the filter chips in Film Recipes:
+
+| Group | Tag | For |
+|---|---|---|
+| Light | `daylight` | sunny, bright days |
+| | `overcast` | cloudy, grey or rainy days |
+| | `sunset` | golden hour, late afternoon |
+| | `indoor` | artificial, tungsten or mixed light |
+| | `night` | night, low light, neon |
+| Subject | `portrait` | people, skin tones |
+| | `landscape` | nature, scenery |
+| | `street` | urban, city |
+| | `everyday` | versatile, works in most light |
+| Look | `warm` | a warm cast |
+| | `cool` | a cool or blue cast |
+| | `vivid` | saturated, punchy colour |
+| | `soft` | muted, pastel, faded or low contrast |
+| | `contrast` | contrasty, dramatic |
+| | `vintage` | nostalgic, old film, expired stock |
+| | `cinematic` | motion-picture film looks |
+ To correct an entry, import it again: it replaces the earlier one. The settings are never changed. fujitag itself makes no requests; your agent does send the article text to its AI provider.
 
 | Flag | Default | |
 |---|---|---|
@@ -196,7 +218,7 @@ Left out are X-Trans IV recipes with Classic Chrome, Classic Negative, Eterna or
 
 The app holds one value per setting, so each setting gets the recipe's first value; alternatives and D-Range Priority are named in the recipe's description. The app's credit line links to the article. Because the app writes to X-Trans V cameras too, an X-Trans IV variant gets the X-Trans V adaptation that matching uses (Color Chrome FX Blue one step lower for Classic Chrome, Classic Negative, Eterna and Eterna Bleach Bypass when the recipe has no X-Trans V version; see [matching.md](matching.md)), and its description says so. CSV and text are written as published.
 
-After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line) and its description, both of which its search finds. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author and description.
+After [fujitag describe](#fujitag-describe), the app also shows each recipe's author ("by ..." on its card, and in the credit line), its description and its tags, all of which its search finds. The tags come right after `color` or `bw`, so the card shows them, and the app's Daylight, Indoor, Night, Portrait and Vintage filters find the recipes with those tags; the `fujitag` tag comes last. The description is then followed only by the notes that matter when using the recipe: adapted for X-Trans V, D-Range Priority, alternatives. To update recipes you imported before, export and import again. fujitag says how many exported recipes have no author, description or tags.
 
 Other tools that write recipes to a camera are compared in [camera-transfer.md](camera-transfer.md#tools-and-libraries).
 

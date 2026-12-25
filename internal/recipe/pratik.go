@@ -106,10 +106,14 @@ func (e Export) Pratik() (PratikRecipe, error) {
 		return p, fmt.Errorf("%s: film simulation %q isn't in Film Recipes", e.Name, first(s.FilmSimulation))
 	}
 	p.Film = film
-	p.Tags = []string{"color", "fujitag"}
+	// The app's cards show the first three tags after "color" (but count
+	// "bw"), so the mood tags come first and "fujitag", for finding all
+	// imports by search, last.
+	p.Tags = []string{"color"}
 	if isMonochrome(first(s.FilmSimulation)) {
 		p.Tags[0] = "bw"
 	}
+	p.Tags = append(append(p.Tags, e.Variant.Tags...), "fujitag")
 	if r := first(s.GrainRoughness); r != "" && r != "Off" {
 		size := first(s.GrainSize)
 		if size == "" {

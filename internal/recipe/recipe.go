@@ -23,8 +23,9 @@ type Variant struct {
 
 	// Who made the recipe and what it looks like; empty if not known. Kept
 	// in the details list of recipes.json (scrape.Detail), not here.
-	Author      string `json:"-"`
-	Description string `json:"-"`
+	Author      string   `json:"-"`
+	Description string   `json:"-"`
+	Tags        []string `json:"-"` // from recipe.Tags, most relevant first
 
 	Settings //nolint:embeddedstructfieldcheck // listed last so sensors and URL come first in recipes.json
 }

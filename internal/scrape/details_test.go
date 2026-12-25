@@ -25,7 +25,7 @@ func TestDetailsApplyAndUndescribed(t *testing.T) {
 	if got := f.Undescribed(); len(got) != 3 { // Gold in two articles, Noir
 		t.Fatalf("undescribed: %+v", got)
 	}
-	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "gold ", Author: " Ann ", Description: "Warm."}}); err != nil {
+	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "gold ", Author: " Ann ", Description: "Warm.", Tags: []string{"warm"}}}); err != nil {
 		t.Fatal(err)
 	}
 	gold := f.Recipes[0].Variants
@@ -36,7 +36,7 @@ func TestDetailsApplyAndUndescribed(t *testing.T) {
 		t.Errorf("details %+v, undescribed %+v", f.Details, f.Undescribed())
 	}
 	// Importing again replaces.
-	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "Gold", Author: "Bo", Description: "Cool."}}); err != nil || len(f.Details) != 1 || gold[0].Author != "Bo" {
+	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "Gold", Author: "Bo", Description: "Cool.", Tags: []string{"warm"}}}); err != nil || len(f.Details) != 1 || gold[0].Author != "Bo" {
 		t.Errorf("replace: %v, %+v", err, f.Details)
 	}
 }
@@ -44,14 +44,14 @@ func TestDetailsApplyAndUndescribed(t *testing.T) {
 func TestDetailsRenamedRecipe(t *testing.T) {
 	f := detailsFile()
 	f.Details = []Detail{
-		{URL: "u/old", Name: "Glod", Author: "Ann", Description: "Old."},
-		{URL: "u/two", Name: "Other", Author: "Ann", Description: "Not known whose."},
+		{URL: "u/old", Name: "Glod", Author: "Ann", Description: "Old.", Tags: []string{"warm"}},
+		{URL: "u/two", Name: "Other", Author: "Ann", Description: "Not known whose.", Tags: []string{"warm"}},
 	}
 	f.ApplyDetails()
 	if got := f.Recipes[0].Variants; got[2].Description != "Old." || got[0].Description != "" {
 		t.Errorf("renamed: %+v", got)
 	}
-	if err := f.AddDetails([]Detail{{URL: "u/old", Name: "Gold", Author: "Ann", Description: "New."}}); err != nil {
+	if err := f.AddDetails([]Detail{{URL: "u/old", Name: "Gold", Author: "Ann", Description: "New.", Tags: []string{"warm"}}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.Details) != 2 || slices.ContainsFunc(f.Details, func(d Detail) bool { return d.Name == "Glod" }) {
@@ -60,7 +60,7 @@ func TestDetailsRenamedRecipe(t *testing.T) {
 }
 
 func TestAddDetailsChecksEverythingFirst(t *testing.T) {
-	good := Detail{URL: "u/two", Name: "Noir", Author: "Ann", Description: "Dark."}
+	good := Detail{URL: "u/two", Name: "Noir", Author: "Ann", Description: "Dark.", Tags: []string{"warm"}}
 	with := func(change func(*Detail)) Detail { d := good; change(&d); return d }
 	for want, d := range map[string]Detail{
 		"no recipe has this url":      with(func(d *Detail) { d.Name = "Gone" }),
@@ -92,5 +92,54 @@ func TestReadDetails(t *testing.T) {
 	}
 	if l, err := ReadDetails(strings.NewReader(`[{"url":"u","name":"n","author":"a","description":"d"}]` + "\n")); err != nil || len(l) != 1 {
 		t.Errorf("%v, %v", l, err)
+	}
+}
+
+func TestDetailsTags(t *testing.T) {
+	f := detailsFile()
+	f.ApplyDetails()
+	add := func(tags ...string) error {
+		return f.AddDetails([]Detail{{URL: "u/two", Name: "Gold", Author: "Ann", Description: "Warm.", Tags: tags}})
+	}
+	for _, tags := range [][]string{nil, {"sunny"}, {"warm", "warm"}, {"warm", "cool", "soft", "vivid", "night"}} {
+		if err := add(tags...); err == nil {
+			t.Errorf("tags %q: want an error", tags)
+		}
+	}
+	if err := add(" Night ", "WARM"); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.Recipes[0].Variants[0]; !slices.Equal(v.Tags, []string{"night", "warm"}) {
+		t.Errorf("tags %q, want folded and in order", v.Tags)
+	}
+	if err := add("sunny", "warm"); err == nil || !strings.Contains(err.Error(), `"sunny" not in the tag list (daylight, overcast`) {
+		t.Errorf("unknown tag error: %v", err)
+	}
+}
+
+// A recipe described before tags existed is listed again, with its author
+// and description, and an answer with only tags keeps them.
+func TestDetailsTagsOnly(t *testing.T) {
+	f := detailsFile()
+	f.Details = []Detail{{URL: "u/two", Name: "Gold", Author: "Ann", Description: "Warm."}}
+	f.ApplyDetails()
+	var listed *Detail
+	for _, d := range f.Undescribed() {
+		if d.URL == "u/two" && d.Name == "Gold" {
+			listed = &d
+		}
+	}
+	if listed == nil || listed.Author != "Ann" || listed.Description != "Warm." {
+		t.Fatalf("untagged recipe not listed with its details: %+v", f.Undescribed())
+	}
+	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "Gold", Tags: []string{"sunset"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.Recipes[0].Variants[0]; v.Author != "Ann" || v.Description != "Warm." || v.Tags[0] != "sunset" {
+		t.Errorf("tags only: %+v", v)
+	}
+	// Without an earlier description, tags alone aren't enough.
+	if err := f.AddDetails([]Detail{{URL: "u/two", Name: "Noir", Tags: []string{"night"}}}); err == nil {
+		t.Error("want an error for tags only on an undescribed recipe")
 	}
 }
