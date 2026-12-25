@@ -213,7 +213,15 @@ func cmdParse(args []string, stdout io.Writer) error {
 			if len(b.Sensors) > 0 {
 				sensors = b.Sensors
 			}
-			found = append(found, parsed{Heading: b.Heading, Sensors: sensors, Recipe: b.Settings})
+			var named []string
+			for _, ps := range b.PerSensor { // a setting given per sensor
+				found = append(found, parsed{Heading: b.Heading, Sensors: ps.Sensors, Recipe: ps.Settings})
+				named = append(named, ps.Sensors...)
+			}
+			rest := slices.DeleteFunc(slices.Clone(sensors), func(s string) bool { return slices.Contains(named, s) })
+			if len(b.PerSensor) == 0 || len(rest) > 0 {
+				found = append(found, parsed{Heading: b.Heading, Sensors: rest, Recipe: b.Settings})
+			}
 		}
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

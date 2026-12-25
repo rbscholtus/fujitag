@@ -133,7 +133,19 @@ Alternatives follow the first value in brackets, `(or ...)`. One block can be pa
 3. Paste the contents of `film-recipes.js` and press Enter. The first time, Chrome asks you to type `allow pasting` and paste again.
 4. The page reloads with the recipes under **My recipes**; search for `fujitag` to see only them.
 
-Running a newer export the same way replaces the recipes of the earlier one (they have ids starting with `fujitag-`) and keeps the recipes you made yourself. An imported recipe you **edit** keeps its id, so the next import replaces your changes: to keep them, use **Duplicate** and edit the copy. Delete an imported recipe in the app and it comes back with the next import.
+What the import does with recipes that are already there:
+
+- **Same name in My recipes:** replaced, whether it came from an earlier fujitag import or you made it yourself. Names are compared ignoring case, curly or straight quotes, dashes and extra spaces ("Reggie's  portra" = "Reggie’s Portra"). The console lists the recipes of yours it replaced.
+- **Built into the app:** pratik's app always shows its own recipes (35 popular Fuji X Weekly recipes and 20 of his own), and an import can't hide them. A recipe of ours with the same name and exactly the same settings is skipped, so it isn't listed twice. If any setting differs (Reggie’s Portra: ours is adapted for X-Trans V), both are shown. ISO and exposure don't count: the camera doesn't store them.
+- **Earlier fujitag imports** that aren't in the new export are removed. Your other recipes are kept.
+
+Before it changes anything, the snippet saves My recipes as they were. To undo the last import, paste this into the console:
+
+```js
+localStorage.setItem('fr.mine', localStorage.getItem('fujitag.backup')); location.reload()
+```
+
+An imported recipe you edit keeps its name, so the next import replaces your changes: give the edited recipe a name of its own (or use **Duplicate**, which adds "copy"). Delete an imported recipe and it comes back with the next import.
 
 Without `-sensor`, the pratik export has the recipes that work on an X-Trans V camera, one entry per recipe where possible:
 

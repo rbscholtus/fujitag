@@ -417,3 +417,82 @@ func TestParseCameraListAndGenericHeadings(t *testing.T) {
 		}
 	}
 }
+
+// A setting given per sensor gives settings per sensor (Block.PerSensor),
+// in the forms Fuji X Weekly uses.
+func TestParsePerSensor(t *testing.T) {
+	block := func(line string, replace ...string) Block {
+		t.Helper()
+		text := strings.Replace(kodakGold, "Color Chrome FX Blue: Off", line, 1)
+		for i := 0; i+1 < len(replace); i += 2 {
+			text = strings.Replace(text, replace[i], replace[i+1], 1)
+		}
+		lines := strings.Split(text, "\n")
+		bs := ParseLines(lines)
+		if len(bs) != 1 {
+			t.Fatalf("%s: %d blocks", line, len(bs))
+		}
+		return bs[0]
+	}
+	type want struct {
+		sensors string
+		blue    []string
+	}
+	for _, tc := range []struct {
+		line string
+		base []string // FX Blue for sensors no line names
+		per  []want
+	}{
+		{"Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans V)", []string{"Strong", "Weak"},
+			[]want{{"X-Trans V", []string{"Weak"}}, {"X-Trans IV", []string{"Strong"}}}},
+		{"Color Chrome FX Blue: Off (X-Trans V); Weak (X-Trans IV)", []string{"Off", "Weak"},
+			[]want{{"X-Trans V", []string{"Off"}}, {"X-Trans IV", []string{"Weak"}}}},
+		// "—" in the article; normalizeSpace makes it " - ".
+		{"Color Chrome FX Blue: Strong — Weak for X-Trans V", []string{"Strong"},
+			[]want{{"X-Trans V", []string{"Weak"}}}},
+		// Camera models in brackets name their sensor; N/A gives no value.
+		{"Color Chrome FX Blue: N/A (X-Trans III) or Off (X-T3/X-T30)", []string{"Off"},
+			[]want{{"X-Trans IV", []string{"Off"}}, {"X-Trans III", nil}}},
+		// Not per sensor: X-Trans IV models without FX Blue, one sensor
+		// named, a note in brackets.
+		{"Color Chrome FX Blue: Off — N/A for X-T3/X-T30", []string{"Off"}, nil},
+		{"Color Chrome FX Blue: Weak (X-Trans IV)", []string{"Weak"}, nil},
+		{"Color Chrome FX Blue: Weak (or Off)", []string{"Weak", "Off"}, nil},
+	} {
+		b := block(tc.line)
+		if !reflect.DeepEqual(b.Settings.ColorChromeFXBlue, tc.base) {
+			t.Errorf("%s: base FX Blue %v, want %v", tc.line, b.Settings.ColorChromeFXBlue, tc.base)
+		}
+		var got []want
+		for _, ps := range b.PerSensor {
+			got = append(got, want{strings.Join(ps.Sensors, ", "), ps.Settings.ColorChromeFXBlue})
+			if ps.Settings.Color[0] != 3 || ps.Settings.ISO == "" {
+				t.Errorf("%s: other settings lost: %+v", tc.line, ps.Settings)
+			}
+		}
+		if !reflect.DeepEqual(got, tc.per) {
+			t.Errorf("%s: per sensor %+v, want %+v", tc.line, got, tc.per)
+		}
+	}
+	// Cameras of one sensor with text after the bracket: not per sensor.
+	b := block("Color Chrome FX Blue: Off", "White Balance: Daylight, +4 Red & -5 Blue", "White Balance: Auto White Priority (X100V + X-Pro3: Auto), +4 Red & -7 Blue")
+	if b.PerSensor != nil || b.Settings.WBShiftBlue[0] != -7 {
+		t.Errorf("white balance with cameras: %+v", b)
+	}
+	// Two lines per sensor: combined per sensor.
+	b = block("Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans V)", "Clarity: -2\n", "Clarity: -2 (X-Trans IV), -3 (X-Trans V)\n")
+	if len(b.PerSensor) != 2 || b.PerSensor[0].Settings.Clarity[0] != -3 || b.PerSensor[1].Settings.Clarity[0] != -2 {
+		t.Errorf("two lines: %+v", b.PerSensor)
+	}
+}
+
+func TestNameKey(t *testing.T) {
+	for _, s := range []string{"Thommy’s Ektachrome", "thommy's  ektachrome", " Thommy‘s\u00a0Ektachrome ", "THOMMY`S EKTACHROME"} {
+		if got := NameKey(s); got != "thommy's ektachrome" {
+			t.Errorf("NameKey(%q) = %q", s, got)
+		}
+	}
+	if NameKey("Kodak Gold – 200") != NameKey("kodak gold - 200") || NameKey("“Noir”") != `"noir"` {
+		t.Error("dashes or double quotes not folded")
+	}
+}

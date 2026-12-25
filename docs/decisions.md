@@ -176,7 +176,7 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 
 ### D21. Export to pratik's Film Recipes app as a console snippet; text export (2026-12-25)
 
-**Decision.** `fujitag recipes -format pratik` writes a JavaScript snippet that the user pastes once into the browser console on pratik's [Film Recipes](https://pratik2358.github.io/fuji-recipes/) page. It adds the recipes to the app's "My recipes" (the `fr.mine` key in `localStorage`, a JSON array of the app's recipe objects), replaces those with an id starting with `fujitag-` and keeps the user's own, then reloads the page. By default only X-Trans V and IV variants were exported (`-sensor`; changed by D22). Each setting gets its first value; alternatives and D-Range Priority go in the description. X-Trans IV variants get the X-Trans V adaptation (FX Blue one step lower, as in matching; the rule now lives in `recipe.AdaptForXTransV`), because the app writes to X-Trans V cameras; the description says so. `-format text` writes every variant as a `Label: value` block, as published, with alternatives as `first (or b, c)`; one block is what the app's **Paste recipe** reads.
+**Decision.** `fujitag recipes -format pratik` writes a JavaScript snippet that the user pastes once into the browser console on pratik's [Film Recipes](https://pratik2358.github.io/fuji-recipes/) page. It adds the recipes to the app's "My recipes" (the `fr.mine` key in `localStorage`, a JSON array of the app's recipe objects), replaces those with an id starting with `fujitag-` and keeps the user's own (changed by D24), then reloads the page. By default only X-Trans V and IV variants were exported (`-sensor`; changed by D22). Each setting gets its first value; alternatives and D-Range Priority go in the description. X-Trans IV variants get the X-Trans V adaptation (FX Blue one step lower, as in matching; the rule now lives in `recipe.AdaptForXTransV`), because the app writes to X-Trans V cameras; the description says so. `-format text` writes every variant as a `Label: value` block, as published, with alternatives as `first (or b, c)`; one block is what the app's **Paste recipe** reads.
 
 **Why.** The app's Paste recipe box reads one recipe per paste and needs a Save each time, and its share links carry one recipe each: not workable for 277 variants. My recipes are read from `localStorage` when the page loads, so writing there is the only way to add many at once without changing the app. Stable ids make a re-import replace rather than duplicate. The `-sensor` filter (D20 left filtering to the spreadsheet) is needed because the app has no sensor field and older X-Trans III recipes would only clutter it. The export was checked against the app's own `parseRecipeText` and `normalizeRecipe`: every text block reads to the same values as the snippet's JSON, and no value is clamped.
 
@@ -193,4 +193,24 @@ The recipe list is built from the X-Trans V and X-Trans IV listings on fujixweek
 **Considered.** Keeping X-Trans IV versions next to the X-Trans V one when they work too (two near-identical entries per recipe); keeping the 40 as "close enough" (bluer than intended); a per-recipe list of exceptions (possible later, if a dropped recipe is missed).
 
 **Replaces.** D21's default of all X-Trans V and IV variants.
+
+### D23. A setting given per sensor makes a variant per sensor (2026-12-25)
+
+**Decision.** A setting line with a value per sensor, `Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans V)` or `Strong — Weak for X-Trans V`, gives one variant per sensor, each with its own value and the recipe's other settings (`recipe.Block.PerSensor`, `scrape.variantsFrom`). A sensor the article names but the line doesn't keeps all values as alternatives. Camera models in brackets count for their sensor; the dash form only for a sensor generation.
+
+**Why.** The values were stored as alternatives, losing which belongs to which sensor. Exports picked the first, which was the X-Trans IV value for 4 of the 7 recipes (Classic Color, Eterna Summer, Expired ECN-2 100T, Kodak Royal Gold 400 got FX Blue Strong for X-Trans V instead of Weak), and matching accepted the other sensor's value as exact. As variants, matching, the text export and the X-Trans V selection (D22) each see the right value. On the recipe list of 2026-12-25: 8 recipes gain a variant (277 → 285 variants); XPro gets an X-Trans III variant without Color Chrome Effect.
+
+**Considered.** Keeping alternatives and recording the sensors next to each value (a new recipes.json field for a handful of recipes; every consumer would need to know it); fixing only the export (matching and the text export stay wrong).
+
+**Replaces.** Per-sensor values read as alternatives.
+
+### D24. The pratik import replaces by name and skips identical built-ins (2026-12-25)
+
+**Decision.** The snippet compares names as `recipe.NameKey` does (case, quotes, dashes and spaces ignored). A recipe in My recipes with the name of one being imported is replaced, also one the user made; earlier fujitag imports are removed as before. A recipe the app has built in (`popular.js`, `recipes.js`, read from the page) with the same name and exactly the same settings, compared with the app's own `normalizeRecipe` and leaving out ISO and exposure, is skipped. The snippet first saves My recipes under `fujitag.backup`; the header and usage.md give the one line that restores it. On 2026-12-25: 213 exported, 34 skipped as identical, 179 imported; Reggie’s Portra (adapted for X-Trans V) is shown next to the built-in one.
+
+**Why.** After the first import every one of the app's 35 popular recipes was listed twice, three of them under names that differ only in the apostrophe. The user wants an import to override what's there by name. Built-in recipes are part of the app's code and always shown (`allRecipes()`), so they can't be overridden; skipping ours when it's identical removes the duplicate without losing a different version, which the user asked to see.
+
+**Considered.** Skipping ours whenever a built-in has the name (loses our version when it differs); keeping both always (the duplicates the user saw); keeping the user's own recipe with the same name (the user chose replacing).
+
+**Replaces.** D21's replacement by id only, which kept the user's recipes with the same name and duplicated built-ins.
 

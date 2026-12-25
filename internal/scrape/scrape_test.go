@@ -257,6 +257,34 @@ func TestVariantsAndMerge(t *testing.T) {
 	}
 }
 
+// A setting given per sensor: one variant per sensor, merged into one recipe
+// with an X-Trans V and an X-Trans IV variant.
+func TestVariantsPerSensor(t *testing.T) {
+	text := "Film Simulation: Classic Chrome\nGrain Effect: Weak, Small\nColor Chrome Effect: Strong\n" +
+		"Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans V)\nWhite Balance: 6300K, +2 Red & -4 Blue\n" +
+		"Dynamic Range: DR400\nColor: +2\nSharpness: -2\nClarity: -3\n"
+	art := &Article{Title: "Classic Color — Fujifilm X-T5 (X-Trans V) and X-E4 (X-Trans IV) Film Simulation Recipe", Lines: strings.Split(text, "\n")}
+	found := variantsFrom(art, "", "", "https://fujixweekly.com/classic-color/", "listing", nil)
+	if len(found) != 2 {
+		t.Fatalf("found %d variants, want 2: %+v", len(found), found)
+	}
+	r := Merge(found)
+	if len(r) != 1 || len(r[0].Variants) != 2 {
+		t.Fatalf("merged: %+v", r)
+	}
+	v, iv := r[0].Variants[0], r[0].Variants[1]
+	if !reflect.DeepEqual(v.Sensors, []string{"X-Trans V"}) || v.ColorChromeFXBlue[0] != "Weak" ||
+		!reflect.DeepEqual(iv.Sensors, []string{"X-Trans IV"}) || iv.ColorChromeFXBlue[0] != "Strong" {
+		t.Errorf("variants: %+v / %+v", v, iv)
+	}
+	// A sensor the page names but no line does keeps the alternatives.
+	art.Title += " for X-Trans III too"
+	found = variantsFrom(art, "", "", "u", "listing", nil)
+	if len(found) != 3 || !reflect.DeepEqual(found[2].Variant.Sensors, []string{"X-Trans III"}) || len(found[2].Variant.ColorChromeFXBlue) != 2 {
+		t.Errorf("rest: %+v", found)
+	}
+}
+
 func TestMergeCurlyQuotes(t *testing.T) {
 	a := Found{Name: "Reggie's Portra", Variant: &recipe.Variant{Sensors: []string{"X-Trans IV"}, Color: []int{2}}}
 	b := Found{Name: "Reggie’s Portra", Variant: &recipe.Variant{Sensors: []string{"X-Trans V"}, Color: []int{1}}}

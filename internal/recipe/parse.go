@@ -1,6 +1,7 @@
 package recipe
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -122,12 +123,14 @@ func ParseLines(lines []string) []Block {
 	var cur *Settings
 	var heading, cand, simLine string
 	var sensors, candSensors []string
+	var start Settings // the block's settings before its first line
+	var ops []settingLine
 
 	flush := func() {
 		if cur != nil && cur.SettingCount() >= minSettings && len(cur.FilmSimulation) > 0 {
-			blocks = append(blocks, Block{Settings: cur, Heading: heading, Sensors: sensors})
+			blocks = append(blocks, Block{Settings: cur, Heading: heading, Sensors: sensors, PerSensor: perSensor(start, ops, cur.Unparsed)})
 		}
-		cur = nil
+		cur, ops = nil, nil
 	}
 
 	for _, raw := range lines {
@@ -178,8 +181,11 @@ func ParseLines(lines []string) []Block {
 				cur.FilmSimulation = FilmSimulationsIn(simLine)
 			}
 			simLine = ""
+			start = *cur
 		}
-		apply(cur, k, val, line)
+		base, bySensor := sensorValues(k, val)
+		apply(cur, k, base, line)
+		ops = append(ops, settingLine{k: k, val: base, line: line, bySensor: bySensor})
 	}
 	flush()
 	return blocks
@@ -190,6 +196,114 @@ type Block struct {
 	Settings *Settings
 	Heading  string   // nearest heading-like line above the block, cameras removed; "" if none or generic
 	Sensors  []string // sensors that heading (or a camera list under it) names; nil if none
+	// PerSensor are the settings for the sensors a setting line gives its
+	// own value ("Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans
+	// V)"), one entry per different result; nil if no line does. Settings
+	// then holds every value as alternatives (or the default value of
+	// "Strong - Weak for X-Trans V"), for the sensors no line names.
+	PerSensor []SensorSettings
+}
+
+// SensorSettings are a block's settings for some sensors.
+type SensorSettings struct {
+	Sensors  []string
+	Settings *Settings
+}
+
+// settingLine is one setting line of a block, kept to build PerSensor.
+type settingLine struct {
+	k         key
+	val, line string            // the value for sensors not in bySensor
+	bySensor  map[string]string // sensor → its own value; nil if none
+}
+
+var (
+	sensorParenRE = regexp.MustCompile(`\(([^)]*)\)`)
+	sensorDashRE  = regexp.MustCompile(`(?i)^(.+?) - (.+?) (?:for|on) (.{1,40}?)\.?$`)
+	partSepRE     = regexp.MustCompile(`(?i)^(?:[,;/&\s]|\bor\b|\band\b)+`)
+)
+
+// sensorValues finds a value per sensor in a setting value, in two forms:
+//
+//   - "Strong (X-Trans IV), Weak (X-Trans V)" (also with ";" or "or", and
+//     camera models in the brackets): base is val as it is, read as
+//     alternatives for sensors not named;
+//   - "Strong - Weak for X-Trans V" (an em dash in the article): Weak for
+//     X-Trans V, base Strong for the others. Only for a sensor generation:
+//     "Off - N/A for X-T3/X-T30" is about X-Trans IV models without FX Blue,
+//     not about all of X-Trans IV, and is read as Off.
+//
+// The bracket form needs at least two values for sensors and nothing after
+// the last bracket, so "Auto White Priority (X100V + X-Pro3: Auto), +4 Red &
+// -7 Blue" (cameras of one sensor) is left alone. bySensor is nil if neither
+// form is found.
+func sensorValues(k key, val string) (base string, bySensor map[string]string) {
+	if k == keyISO || k == keyExposure {
+		return val, nil
+	}
+	if m := sensorDashRE.FindStringSubmatch(val); m != nil && strings.Contains(strings.ToLower(m[3]), "x-trans") {
+		if sens := SensorsIn(m[3]); len(sens) > 0 {
+			bySensor = map[string]string{}
+			for _, s := range sens {
+				bySensor[s] = m[2]
+			}
+			return m[1], bySensor
+		}
+	}
+	bySensor = map[string]string{}
+	prev, n := 0, 0
+	for _, loc := range sensorParenRE.FindAllStringSubmatchIndex(val, -1) {
+		sens := SensorsIn(val[loc[2]:loc[3]])
+		if len(sens) == 0 {
+			continue // a note in brackets belongs to the value
+		}
+		part := strings.TrimSpace(partSepRE.ReplaceAllString(val[prev:loc[0]], ""))
+		prev = loc[1]
+		if part == "" {
+			return val, nil
+		}
+		for _, s := range sens {
+			if _, dup := bySensor[s]; dup {
+				return val, nil
+			}
+			bySensor[s] = part
+		}
+		n++
+	}
+	if n < 2 || strings.Trim(val[prev:], " ,;.") != "" {
+		return val, nil
+	}
+	return val, bySensor
+}
+
+// perSensor builds Block.PerSensor: for each sensor a line names, the
+// block's lines applied again from start, with that sensor's own values.
+// Sensors with the same result share an entry.
+func perSensor(start Settings, ops []settingLine, unparsed []string) []SensorSettings {
+	var named []string
+	for _, o := range ops {
+		for s := range o.bySensor {
+			named = MergeSensors(named, []string{s})
+		}
+	}
+	var out []SensorSettings
+	for _, s := range named {
+		st := start
+		for _, o := range ops {
+			v, ok := o.bySensor[s]
+			if !ok {
+				v = o.val
+			}
+			apply(&st, o.k, v, o.line)
+		}
+		st.Unparsed = slices.Clone(unparsed)
+		if i := slices.IndexFunc(out, func(e SensorSettings) bool { return reflect.DeepEqual(*e.Settings, st) }); i >= 0 {
+			out[i].Sensors = append(out[i].Sensors, s)
+			continue
+		}
+		out = append(out, SensorSettings{Sensors: []string{s}, Settings: &st})
+	}
+	return out
 }
 
 // genericRE matches headings that aren't recipe names: "Exposure 1",

@@ -77,7 +77,7 @@ func TestRunRecipesPratik(t *testing.T) {
 	if len(add) != 1 || add[0]["id"] != "fujitag-kodak-gold-200" || add[0]["film"] != "classic-chrome" || add[0]["wbBlue"] != -5.0 {
 		t.Errorf("recipes: %v", add)
 	}
-	for _, want := range []string{"localStorage.getItem(key)", `startsWith("fujitag-")`, "location.reload()"} {
+	for _, want := range []string{"localStorage.getItem('fr.mine')", `startsWith("fujitag-")`, "localStorage.setItem('fujitag.backup', before)", "location.reload()"} {
 		if !strings.Contains(js, want) {
 			t.Errorf("snippet lacks %q", want)
 		}

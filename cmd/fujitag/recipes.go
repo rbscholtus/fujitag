@@ -135,7 +135,9 @@ func writeRecipesText(w io.Writer, exports []recipe.Export) error {
 // writePratik writes a JavaScript snippet for the browser console on pratik's
 // Film Recipes page. It adds the recipes to the app's "My recipes"
 // (localStorage fr.mine), replacing those of an earlier fujitag import and
-// keeping the user's own, then reloads the page. See docs/decisions.md D21.
+// the user's own with the same name (recipe.NameKey), skipping those the app
+// has built in with the same settings, and keeping a backup; then it reloads
+// the page. See docs/decisions.md D21 and D24.
 func writePratik(w io.Writer, exports []recipe.Export) error {
 	var items []string
 	var errs []error
@@ -160,18 +162,48 @@ func writePratik(w io.Writer, exports []recipe.Export) error {
 	}
 	_, err := fmt.Fprintf(w, `// fujitag: %d recipes for Film Recipes (https://pratik2358.github.io/fuji-recipes/).
 // Paste this into the browser console on that page and press Enter. It adds
-// the recipes to "My recipes", replaces those of an earlier fujitag import and
-// keeps your own, then reloads the page. For your own browser only: don't
-// publish it.
-(() => {
+// the recipes to "My recipes" and reloads the page:
+// - a recipe already in My recipes under the same name (yours, or from an
+//   earlier fujitag import) is replaced;
+// - one the app has built in with exactly the same settings is skipped.
+// A copy of My recipes from before is kept; to undo, paste:
+//   localStorage.setItem('fr.mine', localStorage.getItem('fujitag.backup')); location.reload()
+// For your own browser only: don't publish it.
+(async () => {
   if (!document.querySelector('#btn-paste')) throw new Error('Open Film Recipes first, then paste this into its console.');
   const add = [
 %s
   ];
-  const key = 'fr.mine';
-  const mine = JSON.parse(localStorage.getItem(key) || '[]').filter(r => !String(r.id).startsWith(%q));
-  localStorage.setItem(key, JSON.stringify([...mine, ...add]));
-  console.log('fujitag: added ' + add.length + ' recipes, kept ' + mine.length + ' of your own');
+  // Names compare as in fujitag (recipe.NameKey): case, quotes, dashes and spaces don't matter.
+  const key = s => String(s ?? '').toLowerCase().replace(/[\u2019\u2018\u201B\u2032\u00B4\u0060]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2013\u2014]/g, '-').split(/\s+/).filter(Boolean).join(' ');
+  const ours = r => String(r.id).startsWith(%q);
+  // The app's built-in recipes, and its own way of reading a recipe's values.
+  const fields = ['film', 'grain', 'colorChrome', 'colorChromeBlue', 'smoothSkin', 'wb', 'wbRed', 'wbBlue', 'dr',
+    'highlight', 'shadow', 'color', 'sharpness', 'nr', 'clarity', 'monoWC', 'monoMG'];
+  let builtIn = [], same = () => false;
+  try {
+    const [p, l, f] = await Promise.all(['popular', 'recipes', 'fuji'].map(m => import(new URL('js/' + m + '.js', document.baseURI).href)));
+    builtIn = [...(p.POPULAR || []), ...(l.LIBRARY || [])];
+    same = (a, b) => {
+      const x = f.normalizeRecipe(a), y = f.normalizeRecipe(b);
+      return fields.every(k => x[k] === y[k]) && (x.wb !== 'kelvin' || x.kelvin === y.kelvin);
+    };
+  } catch (e) {
+    console.warn('fujitag: could not read the built-in recipes, so none are skipped.', e);
+  }
+  const skipped = add.filter(r => builtIn.some(b => key(b.name) === key(r.name) && same(b, r)));
+  const adding = add.filter(r => !skipped.includes(r));
+  const names = new Set(adding.map(r => key(r.name)));
+  const before = localStorage.getItem('fr.mine') || '[]';
+  const mine = JSON.parse(before);
+  const replaced = mine.filter(r => !ours(r) && names.has(key(r.name)));
+  const kept = mine.filter(r => !ours(r) && !names.has(key(r.name)));
+  localStorage.setItem('fujitag.backup', before);
+  localStorage.setItem('fr.mine', JSON.stringify([...kept, ...adding]));
+  console.log('fujitag: added ' + adding.length + ' recipes; skipped ' + skipped.length + ' the app has built in with the same settings; ' +
+    'replaced ' + replaced.length + ' of yours' + (replaced.length ? ' (' + replaced.map(r => r.name).join(', ') + ')' : '') +
+    '; kept ' + kept.length + ' of yours.');
   location.reload();
 })();
 `, len(items), strings.Join(items, ",\n"), recipe.PratikIDPrefix)

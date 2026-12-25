@@ -239,7 +239,20 @@ func variantsFrom(art *Article, name, linkTitle, u, source string, listSensors [
 		if len(b.Sensors) > 0 {
 			sensors = b.Sensors
 		}
-		f.Variant = &recipe.Variant{Sensors: sensors, URL: u, Source: source, Settings: *b.Settings}
+		// A setting given per sensor: a variant per sensor, and one with
+		// the block's own settings for the sensors no line names.
+		var named []string
+		for _, ps := range b.PerSensor {
+			g := f
+			g.Variant = &recipe.Variant{Sensors: ps.Sensors, URL: u, Source: source, Settings: *ps.Settings}
+			out = append(out, g)
+			named = append(named, ps.Sensors...)
+		}
+		rest := slices.DeleteFunc(slices.Clone(sensors), func(s string) bool { return slices.Contains(named, s) })
+		if len(b.PerSensor) > 0 && len(rest) == 0 {
+			continue
+		}
+		f.Variant = &recipe.Variant{Sensors: rest, URL: u, Source: source, Settings: *b.Settings}
 		out = append(out, f)
 	}
 	return out
@@ -307,7 +320,7 @@ func Merge(found []Found) []*recipe.Recipe {
 		out = append(out, r)
 	}
 	slices.SortStableFunc(out, func(a, b *recipe.Recipe) int {
-		return cmp.Compare(nameKey(a.Name), nameKey(b.Name))
+		return cmp.Compare(recipe.NameKey(a.Name), recipe.NameKey(b.Name))
 	})
 	return out
 }
@@ -326,14 +339,9 @@ func newest(sensors []string) int {
 // foundKey is the merge key: the name, plus the article for local names.
 func foundKey(f Found) string {
 	if f.Local {
-		return nameKey(f.Name) + " " + f.Variant.URL
+		return recipe.NameKey(f.Name) + " " + f.Variant.URL
 	}
-	return nameKey(f.Name)
-}
-
-func nameKey(name string) string {
-	r := strings.NewReplacer("’", "'", "‘", "'", "“", `"`, "”", `"`)
-	return strings.Join(strings.Fields(strings.ToLower(r.Replace(name))), " ")
+	return recipe.NameKey(f.Name)
 }
 
 // get returns the page body, from the cache unless fresh is set.

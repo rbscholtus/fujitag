@@ -105,7 +105,9 @@ func (w *reportWriter) pageSections(r *Result) {
 			failed = append(failed, fmt.Sprintf("<%s>: %s", pg.URL, pg.Err))
 		case len(pg.Found) == 0:
 			empty = append(empty, fmt.Sprintf("%s <%s>", cmp.Or(pg.Title, "(no title)"), pg.URL))
-		case len(pg.Found) > 1:
+		case slices.ContainsFunc(pg.Found, func(f Found) bool { return f.Name != pg.Found[0].Name }):
+			// Several names; one recipe split per sensor (a setting given
+			// per sensor) is under "Recipes with several variants".
 			names := make([]string, len(pg.Found))
 			for i, f := range pg.Found {
 				names[i] = label(f.Name, f.Variant)

@@ -38,13 +38,18 @@ It also understands:
   - Generic headings (`Exposure 1`, `Version 2`) aren't names.
   - Without usable headings, a title that lists exactly as many names as the page has recipes (`Expired Slide + Expired Slide v2`) names them in order. Otherwise the recipes are numbered (`Bleach Bypass #1`); numbered names are never merged with other articles.
 - Sensor versions: a heading such as `Vibrant Arizona (X-Trans V)` / `(X-Trans IV)` / `(X-H1)` marks the version for that sensor.
+- A setting given per sensor makes a variant per sensor, each with its own value and the recipe's other settings:
+  - `Color Chrome FX Blue: Strong (X-Trans IV), Weak (X-Trans V)`, also with `;` or `or`. Camera models in the brackets give their sensor: `Color Chrome Effect: N/A (X-Trans III) or Off (X-T3/X-T30)`. Needs at least two bracketed values, with nothing after the last bracket, so `White Balance: Auto White Priority (X100V + X-Pro3: Auto), +4 Red & -7 Blue` (cameras of one sensor) is read as before.
+  - `Color Chrome FX Blue: Strong — Weak for X-Trans V`: Weak for X-Trans V, Strong for the article's other sensors. Only for a sensor generation: `Off — N/A for X-T3/X-T30` (X-Trans IV models without FX Blue) is read as Off.
+  - A sensor the article names but no such line does gets a variant with all the values as alternatives (or the value before the dash).
+  - `fujitag parse` shows one entry per sensor for such a recipe.
 
 ## Sensors and variants
 
 Fuji X Weekly often publishes one recipe in versions for different sensor generations: *Vibrant Arizona* for X-Trans V and IV differ only in FX Blue, and Kodachrome 64 has separate X-Trans IV and X-Trans V articles. Many people use the older version on a newer camera unchanged, so fujitag keeps every version as a **variant** of one recipe.
 
 - **Sensors of a variant**: the sensor in its heading if there is one (`(X-Trans IV)`); otherwise every generation the article title or URL names (`X-Trans IV & X-Trans V`, `x-trans-iv-v`, `Fifth-Generation`, or a camera model such as `X100VI` → X-Trans V, `X-T4` → X-Trans IV), plus the generation of the listing pages the article is on. `GFX` only when no X-Trans generation is named. Empty when nothing says.
-- **Same recipe**: the same name, ignoring case, curly quotes and extra spaces ("Reggie's Portra" = "Reggie’s Portra"). Different names stay different recipes, including `v2`/`v3`.
+- **Same recipe**: the same name, ignoring case, curly quotes, dashes and extra spaces ("Reggie's Portra" = "Reggie’s Portra"; `recipe.NameKey`). Different names stay different recipes, including `v2`/`v3`.
 - **Merging**: variants of the same recipe from any article or listing go into one recipe. Variants with identical settings become one variant with their sensors combined. The recipe takes the name of its newest-sensor variant, and variants are listed newest sensor first.
 - The report lists every recipe with several variants, so a wrong merge (two different recipes with the same name) is easy to spot.
 - White balance: Auto, Auto White Priority, Auto Ambience Priority, Daylight, Shade, Fluorescent 1–3, Incandescent, Underwater, and Kelvin (`5900K`), with shifts written as `+4 Red & -5 Blue` or `R +2 B -4`. No shift means 0/0.
